@@ -9,6 +9,10 @@ sudo python3 -m pytest                   # + integration: real VeraCrypt volumes
 ```
 
 Integration tests never touch USB drives. They build disk-image files and attach them as loop devices.
+The full engine integration suite takes about 45 minutes. Where a runner limits job length, run it in batches:
+`tests/integration/test_erase_volumes.py` (~1.5 min), `test_loop_volumes.py` (~8 min), then `test_decrypt.py` in three parts:
+`-k "not power_loss"` (~14 min), `-k "power_loss and (stage_file or STAGED or REFORMATTING or zeroed)"` (~13 min),
+`-k "power_loss and not (stage_file or STAGED or REFORMATTING or zeroed)"` (~10 min).
 They need root, FUSE, `losetup`, `sfdisk`, `mkfs.exfat` and VeraCrypt 1.26.31.
 
 ## Test inventory
@@ -33,6 +37,11 @@ They need root, FUSE, `losetup`, `sfdisk`, `mkfs.exfat` and VeraCrypt 1.26.31.
 | Decrypt: corrupted staging copy | Detected by re-hash; job returns to `STAGING`; original untouched; resume completes | integration |
 | Decrypt: failed final verification | Tampered restored file: success **not** reported; back to `RESTORING` with staging kept; resume completes | integration |
 | **Decrypt: power loss ×11** | Child process SIGKILLed mid-staging, at `STAGED`, `STAGED_VERIFIED`, `REFORMATTING`, **after headers wiped but before the partition table** (A and B), at `RESTORING`, mid-restore (A and B), at `VERIFYING`, at `CLEANUP`. Then mappings, mounts and loops are torn down (simulated reboot) and the job resumes in a fresh process. Asserts: before the point of no return the encrypted drive still opens with identical content; after it the staging copy exists; every resume ends `COMPLETE` with hash-identical files | integration |
+
+| **Erase: crypto-erase** | Real VeraCrypt volumes, layouts A and B (B with the volume at 1 MiB inside the 0xDA partition): open before (control); after crypto-erase, the right password opens **neither the primary nor the embedded backup header** | integration |
+| Erase: regions and failures | Header areas found from the MBR for layout B; only key areas touched (the middle of the drive unchanged); a drive that drops writes fails the read-back with "destroy it physically"; a cancelled wipe has already destroyed the keys; size not a multiple of 4 KiB | unit |
+| Erase: full wipe | Every byte zero and read back with `O_DIRECT` on a real block device (loop), so the check reads the device, not the page cache | integration |
+| Erase: header backups | This drive's backups deleted (including metadata); another drive's and a same-serial different-model backup kept; a serial-less drive with several candidates keeps them all, and with one deletes it | unit |
 
 ### Station (`jetson/station`, Phase 4)
 
@@ -67,6 +76,8 @@ They need root, FUSE, `losetup`, `sfdisk`, `mkfs.exfat` and VeraCrypt 1.26.31.
 | 2026-12-14 | x86_64 Ubuntu 24.04 container, Python 3.13, VeraCrypt 1.26.31 (official .deb), exfatprogs 1.2.2, FUSE (no dm-crypt) | **43 passed** (34 unit + 9 integration), 5 min 42 s |
 | 2026-12-14 | **Emulated Jetson userland**: qemu arm64 `ubuntu:18.04`, Python 3.6.9, VeraCrypt 1.26.31 built by `build-veracrypt.sh`, util-linux 2.31.1, exfat-utils 1.2.8, host kernel | 41 passed, **2 failed**: real bug (CLI crash on non-ASCII output under C locale, Python 3.6 only). Fixed. **Rerun under C locale: 38/38 passed** (all unit tests, both CLI tests, decryption end-to-end for layouts A and B on exfat-utils 1.2.8), 26 min |
 | 2026-12-14 | x86_64 container (as row 1): **decryption suite** | End-to-end A + B: **2 passed** (4 min). Failure + power-loss suite: **17 passed, 1 skipped** (33 min). The skip was the RAM-staging test: a stacked `/dev/shm` mount defeated its skip check. Fixed in test and engine (`findmnt` last line = mount in effect). **Rerun: RAM-staging test passed** (staging on tmpfs refused). The same rerun repeated 13 more decryption tests, all passing until the run hit its time limit |
+| 2026-12-14 | x86_64 container (as row 1), after the erase feature: **whole engine suite**, run in batches | Unit **51 passed**. Integration **34 passed**: erase 3, loop volumes 11, decryption 20 (9 + 6 + 5, all 11 power-loss points) |
+| 2026-12-14 | Emulated Jetson userland (Python 3.6.9, arm64 18.04): erase unit tests | **9 passed** |
 | — | Real Jetson Nano (JetPack 4.6.x, kernel 4.9, dm-crypt) | not run: needs hardware ([runbook](phase2-runbook.md) step 3) |
 | — | Real USB drives on the Jetson | not run: runbook steps 5–7 |
 | 2026-12-14 | Windows Unlocker core (.NET 8, Linux) | **31 passed**; full solution builds |
