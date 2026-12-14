@@ -1,0 +1,7 @@
+#!/opt/evactis/venv/bin/python -I
+# Isolated mode (-I) ignores PYTHONPATH and the working directory; the
+# virtualenv's own site-packages are still used.
+import sys
+sys.path[:0] = ["/opt/evactis/station"]
+from evactis_station.api.__main__ import main  # noqa: E402
+sys.exit(main())

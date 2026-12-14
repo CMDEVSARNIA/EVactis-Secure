@@ -1,0 +1,7 @@
+#!/usr/bin/python3 -I
+# Isolated mode (-I) ignores PYTHONPATH, the user site and the working
+# directory, so the import path is set here explicitly.
+import sys
+sys.path[:0] = ["/opt/evactis/engine", "/opt/evactis/station"]
+from evactis_station.helper.server import main  # noqa: E402
+sys.exit(main())

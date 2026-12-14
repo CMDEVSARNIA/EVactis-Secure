@@ -7,9 +7,8 @@ Requires=evactis-helper.service
 Type=simple
 User=evactis-api
 Group=evactis
-Environment=PYTHONPATH=/opt/evactis/station
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/evactis/venv/bin/python -I -m evactis_station.api --port 8730 --db /var/lib/evactis-api/station.db
+ExecStart=/opt/evactis/bin/evactis-api --port 8730 --db /var/lib/evactis-api/station.db
 Restart=on-failure
 RestartSec=2
 StateDirectory=evactis-api

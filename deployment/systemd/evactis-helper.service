@@ -5,9 +5,8 @@ Wants=systemd-udevd.service
 
 [Service]
 Type=simple
-Environment=PYTHONPATH=/opt/evactis/engine:/opt/evactis/station
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 -I -m evactis_station.helper
+ExecStart=/opt/evactis/bin/evactis-helper
 Restart=on-failure
 RestartSec=2
 RuntimeDirectory=evactis

@@ -74,7 +74,7 @@ id evactis-kiosk >/dev/null 2>&1 || useradd --create-home --shell /bin/bash evac
 log "users: evactis-api (API service), evactis-kiosk (display session)"
 
 # --- 4. code ----------------------------------------------------------------
-install -d -m 0755 "$PREFIX" "$PREFIX/engine" "$PREFIX/station" "$PREFIX/deployment"
+install -d -m 0755 "$PREFIX" "$PREFIX/engine" "$PREFIX/station" "$PREFIX/deployment" "$PREFIX/bin"
 rm -rf "$PREFIX/engine/evactis_engine" "$PREFIX/station/evactis_station" "$PREFIX/deployment/kiosk"
 cp -r "$SRC/jetson/engine/evactis_engine" "$PREFIX/engine/"
 cp -r "$SRC/jetson/station/evactis_station" "$PREFIX/station/"
@@ -85,6 +85,7 @@ chown -R root:root "$PREFIX"
 find "$PREFIX" -type d -exec chmod 0755 {} +
 find "$PREFIX" -type f -exec chmod 0644 {} +
 chmod 0755 "$PREFIX/deployment/kiosk/evactis-kiosk.sh"
+install -m 0755 -o root -g root "$SRC/deployment/bin/evactis-helper" "$SRC/deployment/bin/evactis-api" "$PREFIX/bin/"
 
 # --- 5. API virtualenv (Python >= 3.8; 18.04's python3.8 venv cannot bootstrap pip) --
 if python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))'; then PYV=python3; else PYV=python3.8; fi
@@ -100,9 +101,9 @@ fi
 "$PREFIX/venv/bin/pip" install -q --disable-pip-version-check -r "$PREFIX/requirements-api.txt"
 "$PREFIX/venv/bin/python" -c "import fastapi, uvicorn" || die "API dependencies failed to import"
 
-# --- 6. self-check: engine imports on the system Python used by the helper ---
-PYTHONPATH="$PREFIX/engine:$PREFIX/station" python3 -I -c \
-  "import evactis_station.helper.server, evactis_engine.decrypt" || die "helper failed to import"
+# --- 6. self-check: the exact launchers systemd will run must import ------------
+"$PREFIX/bin/evactis-helper" --help >/dev/null || die "evactis-helper failed to start (import error?)"
+"$PREFIX/bin/evactis-api" --help >/dev/null || die "evactis-api failed to start (import error?)"
 
 # --- 7. system integration ---------------------------------------------------
 install -m 0644 "$SRC/deployment/systemd/evactis-helper.service" /etc/systemd/system/
