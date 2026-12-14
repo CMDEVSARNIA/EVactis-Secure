@@ -36,7 +36,7 @@ render "{}"
 MAP="$(python3 - "$TMP/body.pdf" "$HERE/guide.html" <<'PY'
 import json, re, subprocess, sys
 pdf, html = sys.argv[1], sys.argv[2]
-titles = dict(re.findall(r'<h2 class="chapter[^"]*"><span class="no">(\d)</span>([^<]+)</h2>', open(html).read()))
+titles = dict(re.findall(r'<h2 class="chapter[^"]*"><span class="no">(\d+)</span>([^<]+)</h2>', open(html).read()))
 n = int(re.search(r"Pages:\s+(\d+)", subprocess.check_output(["pdfinfo", pdf]).decode()).group(1))
 found = {}
 for page in range(1, n + 1):

@@ -24,6 +24,7 @@ KINGSTON = {"path": "/dev/sdc", "kname": "sdc", "vendor": "Kingston", "model": "
 class DemoHelper(object):
     def __init__(self):
         self.polls = 0
+        self.kind = "encrypt"
 
     def call(self, cmd, **a):
         if cmd == "ping":
@@ -35,8 +36,19 @@ class DemoHelper(object):
         if cmd == "staging_locations":
             return [{"path": "/var/lib/evactis/staging", "free_bytes": 41_000_000_000, "local": True}]
         if cmd == "encrypt":
-            self.polls = 0
+            self.polls, self.kind = 0, "encrypt"
             return {"op_id": "aaaaaaaaaaaaaaaa"}
+        if cmd == "header_backups":
+            return [{"file": "4C531001470915-20261214T101500Z.vchdr", "created": "20261214T101500Z"}] \
+                if a["path"] == SANDISK["path"] else []
+        if cmd == "erase":
+            self.kind = "erase_" + a["method"]
+            return {"op_id": "bbbbbbbbbbbbbbbb"}
+        if cmd == "op_status" and self.kind.startswith("erase_"):
+            return {"op_id": a["op_id"], "kind": self.kind, "state": "succeeded", "stage": "verifying",
+                    "progress": 100.0, "error": None, "recovery_key_available": False,
+                    "result": {"method": self.kind[6:], "verified": True, "keys_destroyed": True,
+                               "header_backups_deleted": 1, "header_backups_kept_ambiguous": 0}}
         if cmd == "op_status":
             self.polls += 1
             if self.polls < int(os.environ.get("DEMO_RUNNING_POLLS", "4")):

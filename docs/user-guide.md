@@ -56,7 +56,7 @@ Both also delete the Station's **header backups** for the drive, so the recovery
 You can stop a wipe. The key is destroyed before the long pass starts, so a stopped wipe has still made the old contents unreadable.
 
 What erasing cannot do:
-- **Copies outside the Station.** Header backups you exported, or archives of `/var/lib/evactis/headers` (setup guide, chapter 7), still open the drive together with its recovery key. Delete them as well.
+- **Copies outside the Station.** Header backups you exported, or archives of `/var/lib/evactis/headers` (setup guide, chapter 8), still open the drive together with its recovery key. Delete them as well.
 - **Spare memory inside the drive.** Flash drives keep spare blocks that no software can reach. Data written to the drive *before* it was encrypted may survive there, and so may an old copy of the key. Reading those blocks needs the memory chip removed in a lab, and an old key copy is useless without a password or recovery key that matched it. For drives that held highly sensitive data, physically destroy them (shred, or drill through the memory chip) after erasing.
 - **The Station's own memory card.** Deleted header backups are overwritten in place, but the memory card is flash too, and may keep old blocks.
 

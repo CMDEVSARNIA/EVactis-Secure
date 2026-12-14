@@ -16,9 +16,10 @@
   <li><span class="no">4</span>Set up Evactis Unlocker on Windows<span class="pg" data-ch="4"></span></li>
   <li><span class="no">5</span>Encrypt your first drive<span class="pg" data-ch="5"></span></li>
   <li><span class="no">6</span>Use an Evactis drive on Windows<span class="pg" data-ch="6"></span></li>
-  <li><span class="no">7</span>Keep your drives and the Station safe<span class="pg" data-ch="7"></span></li>
-  <li><span class="no">8</span>Troubleshooting<span class="pg" data-ch="8"></span></li>
-  <li><span class="no">9</span>Reference and release status<span class="pg" data-ch="9"></span></li>
+  <li><span class="no">7</span>Erase a drive you no longer need<span class="pg" data-ch="7"></span></li>
+  <li><span class="no">8</span>Keep your drives and the Station safe<span class="pg" data-ch="8"></span></li>
+  <li><span class="no">9</span>Troubleshooting<span class="pg" data-ch="9"></span></li>
+  <li><span class="no">10</span>Reference and release status<span class="pg" data-ch="10"></span></li>
 </ol>
 
 <!-- =============================================================== 1 -->
@@ -168,7 +169,7 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
 
 <div class="callout important">
   <p class="title">Store recovery keys away from their drives</p>
-  <p>Anyone holding a drive and its recovery key can open it. A recovery key only works on the Station that encrypted the drive (see chapter 7 for backing that up).</p>
+  <p>Anyone holding a drive and its recovery key can open it. A recovery key only works on the Station that encrypted the drive (see chapter 8 for backing that up).</p>
 </div>
 
 <!-- =============================================================== 6 -->
@@ -196,13 +197,57 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
 
 <div class="callout important">
   <p class="title">Never let Windows format an Evactis drive</p>
-  <p>Windows cannot read an encrypted drive on its own, and may offer to <em>Format</em> or <em>Initialize</em> it. <strong>Always choose Cancel.</strong> Formatting destroys the encryption header and can destroy files. If it happens, see chapter 8.</p>
+  <p>Windows cannot read an encrypted drive on its own, and may offer to <em>Format</em> or <em>Initialize</em> it. <strong>Always choose Cancel.</strong> Formatting destroys the encryption header and can destroy files. If it happens, see chapter 9.</p>
 </div>
 
 <p>If you unplug a drive while it is unlocked, Evactis Unlocker closes it and warns you. Files saved in the last moments may be incomplete, so always lock first.</p>
 
 <!-- =============================================================== 7 -->
-<h2 class="chapter"><span class="no">7</span>Keep your drives and the Station safe</h2>
+<h2 class="chapter"><span class="no">7</span>Erase a drive you no longer need</h2>
+<p class="lead">Done on the Station, before a drive is reused, given away or thrown out. Everything on the drive is lost.</p>
+
+<h3>Choose how</h3>
+<table>
+  <tr><th style="width:22%"></th><th>Erase: destroy the key</th><th>Wipe every byte</th></tr>
+  <tr><td>For</td><td>Drives encrypted by the Station</td><td>Any drive, encrypted or not</td></tr>
+  <tr><td>What it does</td><td>Overwrites the drive's encryption key, both copies, and checks they are gone. The old contents become noise that nothing can decrypt, not even the password or the recovery key</td><td>Destroys any key first, then writes zeros over the whole drive and reads every byte back to check</td></tr>
+  <tr><td>Time</td><td>A few seconds</td><td>About as long as filling the drive twice: roughly an hour for 64 GB on a typical stick</td></tr>
+  <tr><td>Afterwards</td><td colspan="2">The drive is blank, ready to encrypt again or to use as an ordinary drive</td></tr>
+</table>
+<p>Both also delete the Station's <strong>header backups</strong> for the drive, so its recovery key can no longer bring it back.</p>
+
+<h3>Erase</h3>
+<div class="with-figure">
+<ol class="steps">
+  <li>Plug the drive into the Station and select it. If it is unlocked, choose <strong>Lock drive</strong> first.</li>
+  <li>Under <strong>Erase</strong>, choose <strong>Erase: destroy the key…</strong> or <strong>Wipe every byte…</strong>. The form says how many header backups will be deleted.</li>
+  <li>Type the <strong>last four characters of the serial number</strong>, then type <strong>ERASE</strong> in capitals.</li>
+  <li>Choose <strong>Destroy the key</strong> or <strong>Wipe the drive</strong>. A wipe can be stopped; the key is destroyed before the long part starts, so a stopped wipe still leaves the old contents unreadable.</li>
+  <li>The Station confirms what it checked and how many header backups it deleted.</li>
+</ol>
+<figure>
+  <img src="img/station-erase.png" alt="Erase: destroy the key form">
+  <figcaption>The serial number and the word ERASE are both needed before anything is erased.</figcaption>
+</figure>
+</div>
+
+<figure>
+  <img src="img/station-erased.png" alt="Erase finished">
+  <figcaption>Done: the key is destroyed and checked, and the Station's header backup is gone.</figcaption>
+</figure>
+
+<div class="callout important">
+  <p class="title">What erasing cannot reach</p>
+  <p><strong>Copies of header backups made outside the Station</strong> (chapter 8) still open the drive together with its recovery key. Destroy them as well. <strong>Spare memory inside flash drives</strong> cannot be reached by any software, so traces of data written before the drive was encrypted may survive there. For drives that held highly sensitive data, physically destroy them after erasing: shred them, or drill through the memory chip.</p>
+</div>
+
+<div class="callout">
+  <p class="title">Drives without a serial number</p>
+  <p>The Station tells drives apart by serial number. If a drive has none and the Station holds several header backups that could be its own, it keeps them, because they may belong to another drive of the same make and size. The result screen says so.</p>
+</div>
+
+<!-- =============================================================== 8 -->
+<h2 class="chapter"><span class="no">8</span>Keep your drives and the Station safe</h2>
 
 <h3>Back up the Station's recovery headers</h3>
 <p>Recovery keys only work together with a small header backup that the Station keeps for each drive it encrypts. If the Station's memory card fails, <strong>every recovery key stops working</strong>. Back the headers up after encrypting drives:</p>
@@ -214,12 +259,12 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
   <li>Keep the Station offline and physically secure. Anyone who can use its screen can use its functions.</li>
   <li>Changing a password does not fully revoke the old one on a flash drive. If a password was exposed, remove encryption and encrypt the drive again, which creates new keys.</li>
   <li>A drive's maker, model, serial number and size are visible without the password. Everything stored on it, including file names, is encrypted.</li>
-  <li>To get rid of a drive, select it on the Station and choose <strong>Erase: destroy the key</strong> (seconds, Evactis drives) or <strong>Wipe every byte</strong> (any drive, slow). Both delete the Station's header backups for the drive. Header backup archives you made with the command above still work with the drive's recovery key, so make a new archive afterwards and destroy the old one. For drives that held highly sensitive data, physically destroy them after erasing: flash drives keep spare memory that no software can reach.</li>
+  <li>When you erase a drive (chapter 7), header backup archives you made with the command above still work with that drive's recovery key. Make a new archive afterwards and destroy the old one.</li>
   <li>Removing encryption permanently happens only on the Station. It copies your files to an encrypted temporary location, checks every file, asks you to confirm, and checks every file again before deleting the temporary copy.</li>
 </ul>
 
-<!-- =============================================================== 8 -->
-<h2 class="chapter"><span class="no">8</span>Troubleshooting</h2>
+<!-- =============================================================== 9 -->
+<h2 class="chapter"><span class="no">9</span>Troubleshooting</h2>
 <table>
   <tr><th style="width:34%">What you see</th><th>What to do</th></tr>
   <tr><td>Station shows <em>Station service unavailable</em></td><td>Restart the Station. If it persists, run <span class="mono">systemctl status evactis-helper evactis-api</span> and contact your administrator.</td></tr>
@@ -230,11 +275,13 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
   <tr><td>Windows formatted or initialised the drive by mistake</td><td>Do not write anything to it. On the Station, choose <strong>Repair after accidental format</strong>. The header is restored from its built-in backup; files in areas Windows overwrote may be damaged.</td></tr>
   <tr><td>A yellow banner says a decryption was interrupted</td><td>Reconnect the drive and its staging drive, enter the password and choose <strong>Resume</strong>. Your files are safe in the encrypted temporary copy. Never delete it while the banner shows.</td></tr>
   <tr><td>Windows: <em>Files on Z: are still open</em> when locking</td><td>Close the files and try again. <em>Lock anyway</em> loses unsaved changes in open files.</td></tr>
+  <tr><td><em>Erase: destroy the key</em> is not offered</td><td>It only appears for encrypted drives, because other drives have no key to destroy. Use <strong>Wipe every byte</strong>.</td></tr>
+  <tr><td>Erase or wipe says <em>the drive did not keep the erase</em></td><td>The drive is failing or not storing what it is sent. Do not trust it with data: destroy it physically.</td></tr>
   <tr><td>Windows: <em>VeraCrypt is not installed</em> or <em>too old</em></td><td>Install VeraCrypt 1.26.31 (chapter 4).</td></tr>
 </table>
 
-<!-- =============================================================== 9 -->
-<h2 class="chapter"><span class="no">9</span>Reference and release status</h2>
+<!-- =============================================================== 10 -->
+<h2 class="chapter"><span class="no">10</span>Reference and release status</h2>
 
 <h3>Versions</h3>
 <table>
