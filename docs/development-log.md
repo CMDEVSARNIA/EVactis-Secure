@@ -37,3 +37,17 @@ Findings:
 - Layout B: an MBR with a single 0xDA partition at 1 MiB is written with `sfdisk --wipe always`. The VeraCrypt volume lives in partition 1, and the partition table survives volume creation.
 
 Built: `jetson/poc` (Python 3.6-compatible CLI + engine), 34 unit tests, 9 integration tests on loop devices, and `scripts/build-veracrypt.sh`. Generated two Windows test images (not in git).
+
+## 2026-12-14 — Phase 3 prep: permanent decryption engine (no hardware)
+
+- Emulated-Jetson run of the Phase 2 suite: 41/43 passed. **Both failures were a real bug.** Python 3.6 in a C/POSIX locale (SSH sessions, systemd services) encodes stdout as ASCII, so the CLI crashed printing "—". Fixes: CLI output is ASCII-only, and stdout/stderr are wrapped as UTF-8 with replacement on Python 3.6. Python ≥ 3.7 never shows this (UTF-8 locale coercion), which is why only the emulated stack caught it.
+- **D6 amended (owner-approved):** staging is a VeraCrypt container file, not LUKS2. LUKS2 needs device-mapper, which the build environment lacks, so it could only be tested on the Jetson.
+- Built `evactis_poc/decrypt.py`: a journaled state machine, `PREFLIGHT → STAGING → STAGED → STAGED_VERIFIED → [confirm] → REFORMATTING → RESTORING → VERIFYING → CLEANUP → COMPLETE`.
+  - Journal writes are atomic (temp file + fsync + rename + directory fsync). The journal holds no file names, no hashes and no password; the manifest lives inside the encrypted staging container.
+  - Walks raw **byte** paths, so it's independent of locale, and non-UTF-8 names round-trip.
+  - Self-healing: a bad staging copy returns to `STAGING` (original untouched); a failed final verification returns to `RESTORING` (staging kept). Success is never reported without a full hash match on a plain, non-VeraCrypt mount.
+  - Reformat wipes the first and last 1 MiB (both VeraCrypt header areas), then writes an MBR with one type-0x07 partition at 1 MiB and a fresh exFAT that keeps the original label.
+  - Staging container: Argon2id, quick format (file only; quick format on drives is refused in code). It's destroyed by overwriting both 128 KiB header areas, then unlinked.
+  - Preflight refuses staging in RAM (tmpfs), FAT32 staging for containers ≥ 4 GiB, and insufficient space (budget: files rounded up to 128 KiB clusters, +10 %, +32 MiB).
+- Fixed: `fsck.exfat -V` exits 16 even on success, so the exfatprogs/exfat-utils detection now keys on output, not exit code.
+- New CLI commands: `decrypt`, `decrypt-resume`, `decrypt-status`. Added `docs/recovery.md` and Phase 3 hardware steps to the runbook.

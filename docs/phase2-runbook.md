@@ -74,3 +74,28 @@ Follow `windows-test-images/README.md`, steps 3–6, but with T1 and T2 instead 
 
 ## Step 10 — Report
 Fill in the Phase 2 results table in [testing.md](testing.md). Then: D2 final choice, and go/no-go for Phase 3.
+
+---
+
+# Phase 3 on hardware: permanent decryption
+
+The engine is built and fault-tested on disk images ([testing.md](testing.md)). On hardware, we also prove it with real flash drives and real pulled cables.
+
+## Step 11 — ⚠ DESTRUCTIVE (to T1's encryption): decrypt T1
+1. Unlock T1 and put a known set of files on it: include a > 4 GB file, many small files and non-English file names. Record `sha256sum` of everything.
+2. Plug in the **staging drive** S1 (exFAT or ext4, mounted, larger than the data on T1).
+3. Run:
+   ```bash
+   sudo python3 -m evactis_poc decrypt /dev/disk/by-id/usb-<T1 id> --staging-dir /media/<S1>/evactis
+   ```
+   Type `DECRYPT` at the gate.
+4. Plug T1 into a Windows PC **without** VeraCrypt or Evactis. The files must open, with matching hashes.
+
+## Step 12 — Real interruption drills (repeat for each line, re-encrypting T1 first)
+| Drill | When | Expected |
+|---|---|---|
+| Pull T1's cable | During staging | Fails with "encrypted drive has NOT been modified"; T1 still unlocks normally; `decrypt-resume` completes |
+| Pull S1's cable | During restore | Fails with "files are safe in the staging copy"; reconnect S1 → resume completes |
+| Pull the Jetson's power plug | During restore | After reboot: `decrypt-status` shows `RESTORING`; resume completes |
+| Answer anything but `DECRYPT` | At the gate | Stops; T1 untouched |
+| Staging drive too small | Before start | Refused in `PREFLIGHT`; nothing changed |

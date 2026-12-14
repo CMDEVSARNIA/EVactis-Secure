@@ -189,7 +189,7 @@ VeraCrypt's own GUI offers "Volumes → Permanently Decrypt" for partitions and 
 | State | What happens | Original encrypted drive | If interrupted |
 |---|---|---|---|
 | `PREFLIGHT` | Authenticate. Open volume **read-only**. Read-only filesystem check. Count files and bytes. Check staging capacity ≥ used + 10% margin. Check drive health (read errors) | untouched | Nothing to recover. Restart |
-| `STAGING` | Create a temporary **LUKS2** volume on the staging device. Its passphrase is the user's drive password, so a power cut cannot lock the user out. Copy all files. Build a SHA-256 manifest from the **source** | untouched | Discard staging. Restart |
+| `STAGING` | Create a temporary encrypted container (**VeraCrypt container file**, per the D6 amendment; originally LUKS2) on the staging device. Its passphrase is the user's drive password, so a power cut cannot lock the user out. Copy all files. Build a SHA-256 manifest from the **source** | untouched | Discard staging. Restart |
 | `STAGED_VERIFIED` | Flush caches. Re-read every staged file. Compare against the manifest. **Hard stop on any mismatch** | untouched | Resume from verify |
 | **Final confirmation** | Show the summary (N files, X GB, all verified). User confirms again. **This is the point of no return** | untouched | — |
 | `REFORMATTING` | Write the new partition table and plain filesystem to the USB drive | **destroyed** (only copy is now the verified staging copy) | Resume: reformat again from staging |
@@ -199,13 +199,13 @@ VeraCrypt's own GUI offers "Volumes → Permanently Decrypt" for partitions and 
 
 Properties:
 - At every moment at least one verified, complete copy exists. That copy is the original encrypted drive until the user confirms the point of no return, and the verified staging copy after it.
-- The staging copy is encrypted. Crypto-erase makes it unrecoverable even on wear-levelling flash. This is why staging uses LUKS2: it never leaves the Jetson, so Windows compatibility does not matter for it.
+- The staging copy is encrypted. Crypto-erase makes it unrecoverable even on wear-levelling flash. This was why staging was planned as LUKS2 (now a VeraCrypt container file; same property): it never leaves the Jetson, so Windows compatibility does not matter for it.
 - The journal holds only state, paths and hashes, never passwords or file contents.
 
 ### 5.2 Where the staging area lives
 
 - A **second USB drive or SSD** attached to the Station. Default, and required when data exceeds local free space.
-- Or a LUKS2 container on the Jetson's own storage, if it has enough free space. On a microSD card this is slow and wears the card.
+- Or a container on the Jetson's own storage, if it has enough free space. On a microSD card this is slow and wears the card.
 
 ### 5.3 What is preserved
 
@@ -231,7 +231,7 @@ A VeraCrypt password change only re-encrypts the header. The data key stays the 
 | Dependency | Purpose | Availability on Ubuntu 18.04 arm64 |
 |---|---|---|
 | **VeraCrypt (console build)** | Create volumes, change passwords, back up and restore headers | No official arm64 package for 18.04. Official arm64 `.deb`s exist only for Ubuntu 24.04/26.04 and Debian 13, plus an aarch64 AppImage, probably built against a newer glibc [Certain for the list; Likely for glibc]. **Plan: build 1.26.31 from source with `NOGUI=1`** (`scripts/build-veracrypt.sh`). *Update:* builds and passes self-tests on Ubuntu 18.04 arm64 under emulation [Certain]. Needs runtime packages `libwxbase3.0-0v5 libfuse2 libpcsclite1` |
-| cryptsetup | Fast unlock and verify (PBKDF2 volumes only), LUKS2 staging | 2.0.2 in archive [Likely]. LUKS2 supported since 2.0 [Certain] |
+| cryptsetup | Optional (no longer required: staging uses VeraCrypt; VeraCrypt itself drives dm-crypt) | 2.0.2 in archive [Likely]. LUKS2 supported since 2.0 [Certain] |
 | libfuse 2.x | VeraCrypt Linux mounting | In archive [Likely] |
 | exfat-fuse, exfat-utils | exFAT on kernel 4.9 | universe [Likely] |
 | ntfs-3g | Only if NTFS is chosen | In archive [Likely] |

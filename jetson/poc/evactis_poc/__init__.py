@@ -1,4 +1,4 @@
-"""Evactis Secure — Phase 2 command-line proof of concept.
+"""Evactis Secure - Phase 2 command-line proof of concept.
 
 Python 3.6 compatible on purpose: the original Jetson Nano ships Python 3.6
 (Ubuntu 18.04). Do not use dataclasses, walrus, or subprocess capture_output.

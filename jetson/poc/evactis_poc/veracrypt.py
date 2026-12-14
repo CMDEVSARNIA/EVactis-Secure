@@ -1,7 +1,7 @@
 """Thin wrapper around the VeraCrypt Linux console binary.
 
 Rules enforced here:
-  * Passwords are written to VeraCrypt's stdin only — never argv/env.
+  * Passwords are written to VeraCrypt's stdin only - never argv/env.
   * Only the pinned VeraCrypt version is accepted (some operations have no
     non-interactive mode and are driven by answering prompts on stdin, in the
     exact order observed for that version).
@@ -96,15 +96,30 @@ class VeraCrypt(object):
 
     # ------------------------------------------------------------ operations
 
-    def create(self, target, password, kdf=KDF_ARGON2ID, show_progress=False):
+    def create(self, target, password, kdf=KDF_ARGON2ID, show_progress=False, size=None, quick=False):
+        """Create a volume on a device, or (size given) a new container FILE.
+
+        quick=True is only allowed for new container files (staging), where
+        "unused space" is the staging disk's own free space, never user data
+        of the drive being protected.
+        """
         if kdf not in ALLOWED_KDFS:
             raise VeraCryptError("KDF not allowed: %s" % kdf)
+        if size is not None:
+            if os.path.exists(target):
+                raise VeraCryptError("refusing to overwrite existing file %s" % target)
+        elif quick:
+            raise VeraCryptError("quick format is never allowed on drives")
         args = self._base() + [
             "--non-interactive", "--stdin", "--create", target,
             "--volume-type=normal", "--encryption=AES", "--hash=" + kdf,
             "--filesystem=none", "--pim=0", "--keyfiles=",
             "--random-source=/dev/urandom",
         ]
+        if size is not None:
+            args.append("--size=%d" % int(size))
+        if quick:
+            args.append("--quick")
         rc, out = self._exec(args, password.line(), passthrough=show_progress)
         if rc != 0:
             raise VeraCryptError("volume creation failed: " + self._last_error(out))

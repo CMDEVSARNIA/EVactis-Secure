@@ -13,7 +13,10 @@ class FsError(Exception):
 
 
 def _run(args):
-    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except OSError:
+        return 127, ""
     out, _ = p.communicate()
     return p.returncode, out.decode("utf-8", "replace")
 
@@ -83,3 +86,35 @@ def unmount(mountpoint):
     rc, out = _run(["umount", mountpoint])
     if rc != 0 or os.path.ismount(mountpoint):
         raise FsError("unmount failed: " + out.strip())
+
+
+def _version_tuple(text):
+    import re
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+
+def fsck_readonly(device):
+    """Check an UNMOUNTED exFAT filesystem without repairing anything."""
+    rc, out = _run(["fsck.exfat", "-V"])     # exits non-zero even on success
+    if "exfatprogs" in out:
+        args = ["fsck.exfat", "-n", device]
+    else:
+        rc, out = _run(["exfatfsck", "-V"])
+        if rc == 127:
+            raise FsError("no exFAT checker installed (exfatprogs or exfat-utils)")
+        # exfat-utils < 1.3 cannot repair at all; >= 1.3 needs -n for no-repair
+        args = ["exfatfsck"] + (["-n"] if _version_tuple(out) >= (1, 3, 0) else []) + [device]
+    rc, out = _run(args)
+    if rc != 0:
+        raise FsError("filesystem check reported problems: " + (out.strip().splitlines() or ["?"])[-1])
+
+
+def label(device):
+    rc, out = _run(["blkid", "-p", "-o", "value", "-s", "LABEL", device])
+    return out.strip() if rc == 0 else ""
+
+
+def probe_type(device):
+    rc, out = _run(["blkid", "-p", "-o", "value", "-s", "TYPE", device])
+    return out.strip() if rc == 0 else ""

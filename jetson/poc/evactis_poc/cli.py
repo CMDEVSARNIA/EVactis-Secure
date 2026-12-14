@@ -1,4 +1,4 @@
-"""evactis-poc — Phase 2 command-line proof of concept.
+"""evactis-poc - Phase 2 command-line proof of concept.
 
   list                         show USB disks and whether each is eligible
   create DEVICE --layout A|B   ERASE the drive and create an Evactis volume
@@ -19,7 +19,7 @@ import json
 import os
 import sys
 
-from . import __version__, devices, engine, fs, layout
+from . import __version__, decrypt, devices, engine, fs, layout
 from .secret import prompt_secret, read_secret_from_fd
 from .veracrypt import KDF_ARGON2ID, KDF_PBKDF2_SHA512, VeraCrypt, VeraCryptError
 
@@ -81,7 +81,7 @@ def cmd_create(args):
     devices.check_eligible(disk, protected, allow_loop=args.allow_loop)
     snapshot = disk.identity()
 
-    print("\nTARGET DRIVE — EVERYTHING ON IT WILL BE ERASED:\n  " + disk.describe())
+    print("\nTARGET DRIVE - EVERYTHING ON IT WILL BE ERASED:\n  " + disk.describe())
     for link in devices.by_id_links(disk.kname):
         print("  " + link)
     token = (disk.serial or disk.model or disk.kname)[-4:]
@@ -207,6 +207,73 @@ def cmd_header_restore(args):
     return 0
 
 
+DEFAULT_JOURNAL_DIR = "/var/lib/evactis/journal"
+
+
+def _confirm_decrypt(args):
+    def ask(summary):
+        print("\nSTAGED AND VERIFIED: %(files)d files, %(dirs)d folders, %(bytes)d bytes." % summary)
+        print("A verified encrypted copy is at: %(staging)s" % summary)
+        print("\nNext step PERMANENTLY REMOVES ENCRYPTION from the drive. Anyone who has")
+        print("the drive will be able to read your files without a password.")
+        if args.confirm is not None:
+            return args.confirm == "DECRYPT"
+        return input("Type DECRYPT to continue (anything else stops safely): ").strip() == "DECRYPT"
+    return ask
+
+
+def _run_decrypt(job):
+    try:
+        state = job.run()
+    except decrypt.DecryptError as e:
+        print("\nDECRYPTION STOPPED: %s" % e, file=sys.stderr)
+        print("WHAT THIS MEANS: %s" % e.recovery, file=sys.stderr)
+        print("Journal: %s" % job.j.path, file=sys.stderr)
+        return 3
+    if state == "COMPLETE":
+        r = job.j.data["restored"]
+        print("\nRESULT: drive decrypted and verified (%d files, %d folders). It is now an "
+              "ordinary exFAT drive that works without Evactis or a password." % (r["files"], r["dirs"]))
+        return 0
+    print("\nStopped before any change to the drive (state %s). Resume with:\n"
+          "  evactis-poc decrypt-resume %s %s" % (state, job.j.path, job.disk.path))
+    return 4
+
+
+def cmd_decrypt(args):
+    pending = decrypt.find_unfinished(args.journal_dir)
+    if pending:
+        return _err("an unfinished decryption exists (%s); resume or inspect it first" % pending[0].path)
+    disk, protected = _resolve_disk(args)
+    devices.check_eligible(disk, protected, allow_loop=args.allow_loop)
+    print("Decrypt drive: " + disk.describe())
+    vc = VeraCrypt(args.veracrypt, args.allow_unsupported_veracrypt)
+    with _get_password(args, "Drive password: ") as pw:
+        job = decrypt.DecryptJob.start(vc, decrypt.BlockDisk(disk.path, args.allow_loop),
+                                       args.journal_dir, args.staging_dir, pw,
+                                       confirm=_confirm_decrypt(args))
+        return _run_decrypt(job)
+
+
+def cmd_decrypt_resume(args):
+    vc = VeraCrypt(args.veracrypt, args.allow_unsupported_veracrypt)
+    with _get_password(args, "Drive password: ") as pw:
+        job = decrypt.DecryptJob.resume(vc, decrypt.BlockDisk(args.device, args.allow_loop),
+                                        args.journal, pw, confirm=_confirm_decrypt(args))
+        print("Resuming %s from state %s" % (job.j.data["op_id"], job.j.state))
+        return _run_decrypt(job)
+
+
+def cmd_decrypt_status(args):
+    pending = decrypt.find_unfinished(args.journal_dir)
+    if not pending:
+        print("no unfinished decryptions")
+    for j in pending:
+        print("%s  state=%s  error=%s\n    journal: %s\n    staging: %s"
+              % (j.data["op_id"], j.state, j.data.get("error"), j.path, j.data.get("container")))
+    return 0
+
+
 # ---------------------------------------------------------------------- main
 
 def build_parser():
@@ -251,6 +318,21 @@ def build_parser():
     hr = sub.add_parser("header-restore")
     hr.add_argument("device")
     hr.add_argument("--from", dest="from_file")
+
+    dc = sub.add_parser("decrypt", help="permanently remove encryption (keeps files)")
+    dc.add_argument("device")
+    dc.add_argument("--staging-dir", required=True,
+                    help="directory on a SECOND drive (not RAM) with room for all files")
+    dc.add_argument("--journal-dir", default=DEFAULT_JOURNAL_DIR)
+    dc.add_argument("--confirm", help=argparse.SUPPRESS)
+
+    dr = sub.add_parser("decrypt-resume")
+    dr.add_argument("journal")
+    dr.add_argument("device")
+    dr.add_argument("--confirm", help=argparse.SUPPRESS)
+
+    ds = sub.add_parser("decrypt-status")
+    ds.add_argument("--journal-dir", default=DEFAULT_JOURNAL_DIR)
     return p
 
 
@@ -258,10 +340,25 @@ COMMANDS = {
     "list": cmd_list, "create": cmd_create, "verify": cmd_verify,
     "unlock": cmd_unlock, "lock": cmd_lock, "passwd": cmd_passwd,
     "header-backup": cmd_header_backup, "header-restore": cmd_header_restore,
+    "decrypt": cmd_decrypt, "decrypt-resume": cmd_decrypt_resume, "decrypt-status": cmd_decrypt_status,
 }
 
 
+def _utf8_stdio():
+    """Python 3.6 in a C/POSIX locale (SSH, systemd) encodes stdout as ASCII
+    and crashes on any non-ASCII text such as file names. Force UTF-8 with
+    replacement so output can never abort an operation."""
+    import io
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name)
+        enc = (getattr(stream, "encoding", "") or "").lower().replace("-", "")
+        if enc != "utf8" and hasattr(stream, "buffer"):
+            setattr(sys, name, io.TextIOWrapper(stream.buffer, encoding="utf-8",
+                                                errors="backslashreplace", line_buffering=True))
+
+
 def main(argv=None):
+    _utf8_stdio()
     args = build_parser().parse_args(argv)
     if not args.cmd:
         build_parser().print_help()
@@ -271,7 +368,7 @@ def main(argv=None):
     try:
         return COMMANDS[args.cmd](args)
     except (devices.GuardError, VeraCryptError, engine.EngineError, fs.FsError,
-            layout.LayoutError, ValueError) as e:
+            layout.LayoutError, decrypt.DecryptError, ValueError) as e:
         return _err(str(e))
     except KeyboardInterrupt:
         return _err("interrupted")

@@ -78,7 +78,7 @@ def verify_roundtrip(vc, target, password, probe_mib=4, mount_root=None, scan_ra
         found = _raw_contains(target, marker)
         report["plaintext_on_raw_device"] = found
         if found:
-            raise EngineError("probe plaintext found on raw device — encryption NOT effective")
+            raise EngineError("probe plaintext found on raw device - encryption NOT effective")
 
     # 3. re-open read-only and compare
     dev = vc.open(target, password, readonly=True)

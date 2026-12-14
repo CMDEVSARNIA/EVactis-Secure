@@ -68,10 +68,14 @@ Recommendation: (i) for pilot users, (ii) for the commercial product after legal
 
 ---
 
-## D6 — Permanent decryption design · **APPROVED 2026-12-14**: Station only, LUKS2 staging on a second drive, file-level copy by default
+## D6 — Permanent decryption design · **APPROVED 2026-12-14, amended same day**: Station only; staging is a **VeraCrypt container file** (was LUKS2) on a second drive; file-level copy by default
 
 1. **Where:** Station only. Unlocker shows "Use Evactis Station" (assessment §4.5). **Recommended.**
 2. **Staging target:** a second USB drive or SSD by default, with an encrypted LUKS2 staging volume that is crypto-erased afterwards. The Jetson's local storage is allowed only when it has enough free space. **Recommended.**
+   - *Amendment (owner-approved 2026-12-14):* the staging area is a VeraCrypt container **file** on an existing filesystem of the staging drive, not LUKS2.
+     - Same engine as the product. Fully testable without device-mapper (LUKS2 could not be tested in the build environment).
+     - The staging drive is not reformatted. It needs ≥ used size + 10% + 32 MiB, must not be in RAM, and cannot be FAT32 if the container exceeds 4 GiB.
+     - Crypto-erase: both header areas are overwritten, then the file is deleted.
 3. **Copy method:**
    - **File-level** (staging needs only the used space; hash manifest per file). **Recommended default.**
    - Image-level (bit-exact metadata; staging needs the full drive size). Offered as an "exact copy" option.

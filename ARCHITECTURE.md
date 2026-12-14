@@ -37,7 +37,7 @@ Status: **PROPOSED (Phase 1). Not approved.** Decisions referenced as D1–D11 a
 
 ## 2. Design principles
 
-1. **No custom cryptography.** VeraCrypt (cipher, KDF, header format) and Linux dm-crypt/LUKS2 (staging only) do all the cryptography.
+1. **No custom cryptography.** VeraCrypt (cipher, KDF, header format) does all the cryptography, including the temporary staging container used by permanent decryption (D6 amended).
 2. **The engine is separate from the UI.** The web process never touches block devices. Only `evactis-helper` does, through a narrow, typed command set.
 3. **Fail closed.** Unknown device, unknown VeraCrypt version, verification mismatch: stop and explain.
 4. **Verify before claim.** No "encrypted", "decrypted" or "complete" status is shown until a verification step has passed.
