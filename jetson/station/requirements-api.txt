@@ -1,0 +1,10 @@
+# evactis-api runtime, pinned to versions verified on Ubuntu 18.04 arm64 / Python 3.8
+# (the newest Python the original Jetson Nano's OS provides).
+fastapi==0.124.4
+pydantic==2.10.6
+pydantic-core==2.27.2
+starlette==0.44.0
+uvicorn==0.33.0
+anyio==4.5.2
+h11==0.16.0
+typing-extensions==4.13.2

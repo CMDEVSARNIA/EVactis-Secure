@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evactis Station</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <h1>Evactis Station</h1>
+  </div>
+  <nav class="views" aria-label="Views">
+    <button type="button" data-view="drives" aria-current="page">Drives</button>
+    <button type="button" data-view="history">History</button>
+  </nav>
+  <p class="health" id="health" role="status">Connecting…</p>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <section id="view-drives" class="view">
+    <div class="bay">
+      <h2 class="bay-title">Connected drives</h2>
+      <ul id="drive-list" class="plates" aria-live="polite"></ul>
+      <p id="drive-empty" class="empty">Plug in a USB drive. It appears here within a few seconds.</p>
+    </div>
+    <div id="panel" class="panel" aria-live="polite">
+      <p class="empty">Select a drive to see what you can do with it.</p>
+    </div>
+  </section>
+
+  <section id="view-history" class="view" hidden>
+    <h2>History</h2>
+    <p class="note">Every operation on this Station. Passwords, recovery keys and file names are never recorded.</p>
+    <table class="history">
+      <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Result</th><th scope="col">Drive</th></tr></thead>
+      <tbody id="history-rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="sheet-body">
+    <h2 id="sheet-title"></h2>
+    <div id="sheet-content"></div>
+  </div>
+</div>
+</body>
+</html>

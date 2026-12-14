@@ -82,7 +82,7 @@ Recommendation: (i) for pilot users, (ii) for the commercial product after legal
 
 ---
 
-## D7 — How users reach the Station UI · PENDING · before Phase 4
+## D7 — How users reach the Station UI · **APPROVED 2026-12-14**: (a) local only. Kiosk browser on the Jetson's own display; API bound to 127.0.0.1; no network UI
 
 | Option | Notes |
 |---|---|
@@ -91,7 +91,7 @@ Recommendation: (i) for pilot users, (ii) for the commercial product after legal
 
 ---
 
-## D8 — Recovery credential model · PENDING · before Phase 4
+## D8 — Recovery credential model · **APPROVED 2026-12-14**: recovery key shown once (never stored) + header backup kept on the Station and exportable
 
 Proposal (all standard VeraCrypt operations, no custom crypto):
 

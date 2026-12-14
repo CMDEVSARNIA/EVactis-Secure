@@ -1,0 +1,29 @@
+[Unit]
+Description=Evactis Secure drive helper (privileged; the only process that touches drives)
+After=local-fs.target systemd-udevd.service
+Wants=systemd-udevd.service
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=/opt/evactis/engine:/opt/evactis/station
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -I -m evactis_station.helper
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=evactis
+RuntimeDirectoryMode=0750
+StateDirectory=evactis
+StateDirectoryMode=0700
+UMask=0077
+# No network at all: the helper only talks over its Unix socket.
+PrivateNetwork=yes
+NoNewPrivileges=yes
+LimitCORE=0
+# Deliberately NO ProtectSystem/PrivateTmp/ProtectHome: they create a private
+# mount namespace, and drives the helper mounts would be invisible to the
+# kiosk user. Capability set below must be re-validated on hardware (Phase 6).
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_CHOWN CAP_FOWNER CAP_MKNOD CAP_SYS_RAWIO
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -31,19 +31,19 @@ This took 7.5 min under emulation; expect about 15–30 min on the Nano. The scr
 ```bash
 sudo apt-get install -y exfat-fuse exfat-utils python3-pip fuse
 sudo python3 -m pip install "pytest==7.0.1"
-cd jetson/poc && sudo python3 -m pytest -v
+cd jetson/engine && sudo python3 -m pytest -v
 ```
 All tests must pass on the real board. This is the first run with **real kernel dm-crypt** (the container fell back to FUSE) and real ARM AES instructions.
 
 ## Step 4 — Identify the test drive (read-only)
 ```bash
-sudo python3 -m evactis_poc list
+sudo python3 -m evactis_engine list
 ```
 Check that T1 shows as `eligible` and that the SD card / boot disk shows as **not listed or BLOCKED**.
 
 ## Step 5 — ⚠ DESTRUCTIVE: create layout B on T1
 ```bash
-sudo python3 -m evactis_poc create /dev/disk/by-id/usb-<T1 id> --layout B
+sudo python3 -m evactis_engine create /dev/disk/by-id/usb-<T1 id> --layout B
 ```
 You will be asked to type the last 4 characters of the serial, then a password twice (≥ 14 characters).
 Record the JSON report: create time, write and read MiB/s.
@@ -53,10 +53,10 @@ Same as step 5, with `--layout A`.
 
 ## Step 7 — Jetson round trip
 ```bash
-sudo python3 -m evactis_poc verify /dev/disk/by-id/usb-<T1 id>
-sudo python3 -m evactis_poc unlock /dev/disk/by-id/usb-<T1 id> /mnt/t1
+sudo python3 -m evactis_engine verify /dev/disk/by-id/usb-<T1 id>
+sudo python3 -m evactis_engine unlock /dev/disk/by-id/usb-<T1 id> /mnt/t1
 #   ... copy some files in, note their sha256sum ...
-sudo python3 -m evactis_poc lock   /dev/disk/by-id/usb-<T1 id> /mnt/t1
+sudo python3 -m evactis_engine lock   /dev/disk/by-id/usb-<T1 id> /mnt/t1
 ```
 
 ## Step 8 — Windows 10 and 11
@@ -86,7 +86,7 @@ The engine is built and fault-tested on disk images ([testing.md](testing.md)). 
 2. Plug in the **staging drive** S1 (exFAT or ext4, mounted, larger than the data on T1).
 3. Run:
    ```bash
-   sudo python3 -m evactis_poc decrypt /dev/disk/by-id/usb-<T1 id> --staging-dir /media/<S1>/evactis
+   sudo python3 -m evactis_engine decrypt /dev/disk/by-id/usb-<T1 id> --staging-dir /media/<S1>/evactis
    ```
    Type `DECRYPT` at the gate.
 4. Plug T1 into a Windows PC **without** VeraCrypt or Evactis. The files must open, with matching hashes.

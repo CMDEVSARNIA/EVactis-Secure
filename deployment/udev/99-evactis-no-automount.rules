@@ -1,0 +1,3 @@
+# Evactis Station: the desktop must never auto-mount USB drives.
+# Only evactis-helper mounts drives, after authentication and checks.
+SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0"

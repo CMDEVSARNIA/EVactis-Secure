@@ -1,6 +1,6 @@
 # Evactis Secure — Architecture
 
-Status: **PROPOSED (Phase 1). Not approved.** Decisions referenced as D1–D11 are in
+Status: **Approved (D1–D8). Phase 4 implemented** in `jetson/engine` (drive engine) and `jetson/station` (helper, API, kiosk UI). Hardware validation pending. Decisions referenced as D1–D11 are in
 [docs/decisions.md](docs/decisions.md). The evidence behind each choice is in
 [docs/phase1-assessment.md](docs/phase1-assessment.md).
 
@@ -118,3 +118,17 @@ windows/         EvactisUnlocker/ device_detection/ encryption_integration/ test
 shared/          device_format/ (layout spec, test vectors) protocol/ (helper command schema)
 deployment/      systemd units, installer scripts                                                (Phase 7)
 ```
+
+
+## 8. As built (Phase 4)
+
+| Component | Code | Runs as | Python | Notes |
+|---|---|---|---|---|
+| Drive engine | `jetson/engine/evactis_engine` | (library) | 3.6+ | VeraCrypt wrapper, device guard, layouts, recovery (D8), permanent decryption |
+| evactis-helper | `jetson/station/evactis_station/helper` | root, `PrivateNetwork=yes` | system 3.6 | Unix socket `/run/evactis/helper.sock` (0660 root:evactis) + SO_PEERCRED allow-list. Fixed command set with per-field schemas. One running operation at a time. Drive monitor every 2 s with unexpected-removal cleanup |
+| evactis-api | `jetson/station/evactis_station/api` | `evactis-api`, fully sandboxed | 3.8 venv | FastAPI on 127.0.0.1:8730. Host, Origin and CSRF checks. Validation errors never echo input. SQLite history (no secrets) |
+| Kiosk UI | `jetson/station/evactis_station/web` | browser as `evactis-kiosk` | — | Vanilla JS. CSP `default-src 'self'`. Drive strings only via `textContent` |
+
+Operation flow: UI → `POST /api/...` → API validates (password policy, identity) → helper validates again → background operation → UI polls `/api/ops/{id}` → the result. For encryption, the recovery key is released **once** via `POST /api/ops/{id}/recovery-key`.
+
+Staging for decryption: the Station's own storage (`/var/lib/evactis/staging`), or a second plain USB drive mounted by the helper (`staging_mount`) at `/media/evactis-staging/<dev>/evactis-staging`. Nothing else is accepted.

@@ -9,27 +9,32 @@ Encryption is provided by **VeraCrypt** (AES-256-XTS) using its documented volum
 
 ## Project status
 
-**Phase 1 approved (D1–D6). Phase 2 prepared without hardware.** VeraCrypt build, proof-of-concept CLI and automated tests are ready. Next: run [docs/phase2-runbook.md](docs/phase2-runbook.md) on the Jetson.
-The PoC CLI **can erase USB drives**. It is guarded (USB-only, system-disk exclusion, typed serial confirmation, identity re-check before writing) and must only be used on disposable drives.
+**Phase 4 (Evactis Station) built and tested without hardware. Hardware validation pending.**
+Decisions D1–D8 are approved ([docs/decisions.md](docs/decisions.md)).
+
+| Part | Where | State |
+|---|---|---|
+| Drive engine: encryption, unlock, recovery key, permanent decryption | `jetson/engine/` | Tested on disk images; emulated Jetson OS for key paths |
+| Station helper (root, the only process that touches drives) | `jetson/station/evactis_station/helper/` | Tested: protocol, access control, full drive lifecycle |
+| Station API (loopback only) and kiosk UI | `jetson/station/evactis_station/{api,web}/` | Tested: security boundary, browser end-to-end |
+| Installer and services | `deployment/` | Tested in emulated Ubuntu 18.04 arm64 (no systemd) |
+| Windows Unlocker | — | Phase 5, not started |
 
 | Document | Contents |
 |---|---|
-| [docs/phase1-assessment.md](docs/phase1-assessment.md) | Findings, technology comparison, feasibility |
-| [docs/decisions.md](docs/decisions.md) | Decisions awaiting approval (D1–D11) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Proposed architecture |
-| [SECURITY.md](SECURITY.md) | Threat model, secret handling, known limitations |
-| [docs/development-log.md](docs/development-log.md) | Running log |
-| [docs/phase2-runbook.md](docs/phase2-runbook.md) | Hardware steps for Phase 2 |
+| [docs/installation.md](docs/installation.md) | Installing the Station |
+| [docs/recovery.md](docs/recovery.md) | What to do when something goes wrong |
+| [docs/phase2-runbook.md](docs/phase2-runbook.md) | Hardware validation steps |
 | [docs/testing.md](docs/testing.md) | Test inventory and results |
-| `jetson/poc/` | Phase 2 proof-of-concept CLI (`python3 -m evactis_poc`) |
-| `scripts/build-veracrypt.sh` | Verified VeraCrypt source build for the Jetson |
+| [docs/decisions.md](docs/decisions.md) | Decisions D1–D11 |
+| [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md) | Design and threat model |
+| [docs/development-log.md](docs/development-log.md) | Running log |
 
 ## Next step for the product owner
 
-1. On the Jetson, with one **disposable** USB stick plugged in, run:
-   ```bash
-   bash scripts/jetson-inspect.sh          # read-only
-   sudo bash scripts/jetson-inspect.sh     # more detail; still read-only
-   ```
-   Send back the generated `evactis-inspect-*.txt`. It contains device serial numbers, so review it before sharing.
-2. Decide D1–D6 in [docs/decisions.md](docs/decisions.md).
+When the Jetson is available:
+1. `bash scripts/jetson-inspect.sh` (read-only) and send back the report. It contains serial numbers, so review it first.
+2. `sudo deployment/install.sh`. See [docs/installation.md](docs/installation.md).
+3. Work through [docs/phase2-runbook.md](docs/phase2-runbook.md) with **disposable** USB drives only.
+
+Without the Jetson: the Windows test images in `windows-test-images/` answer the remaining part of D2.

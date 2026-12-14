@@ -36,13 +36,13 @@ Findings:
 - **Lesson:** an early manual test "passed" while writing to the plain mount-point directory, because the mount had failed. `fs.verify_mounted()` now fails closed unless the mount point really is the decrypted device. A test covers it.
 - Layout B: an MBR with a single 0xDA partition at 1 MiB is written with `sfdisk --wipe always`. The VeraCrypt volume lives in partition 1, and the partition table survives volume creation.
 
-Built: `jetson/poc` (Python 3.6-compatible CLI + engine), 34 unit tests, 9 integration tests on loop devices, and `scripts/build-veracrypt.sh`. Generated two Windows test images (not in git).
+Built: `jetson/engine` (Python 3.6-compatible CLI + engine), 34 unit tests, 9 integration tests on loop devices, and `scripts/build-veracrypt.sh`. Generated two Windows test images (not in git).
 
 ## 2026-12-14 — Phase 3 prep: permanent decryption engine (no hardware)
 
 - Emulated-Jetson run of the Phase 2 suite: 41/43 passed. **Both failures were a real bug.** Python 3.6 in a C/POSIX locale (SSH sessions, systemd services) encodes stdout as ASCII, so the CLI crashed printing "—". Fixes: CLI output is ASCII-only, and stdout/stderr are wrapped as UTF-8 with replacement on Python 3.6. Python ≥ 3.7 never shows this (UTF-8 locale coercion), which is why only the emulated stack caught it.
 - **D6 amended (owner-approved):** staging is a VeraCrypt container file, not LUKS2. LUKS2 needs device-mapper, which the build environment lacks, so it could only be tested on the Jetson.
-- Built `evactis_poc/decrypt.py`: a journaled state machine, `PREFLIGHT → STAGING → STAGED → STAGED_VERIFIED → [confirm] → REFORMATTING → RESTORING → VERIFYING → CLEANUP → COMPLETE`.
+- Built `evactis_engine/decrypt.py`: a journaled state machine, `PREFLIGHT → STAGING → STAGED → STAGED_VERIFIED → [confirm] → REFORMATTING → RESTORING → VERIFYING → CLEANUP → COMPLETE`.
   - Journal writes are atomic (temp file + fsync + rename + directory fsync). The journal holds no file names, no hashes and no password; the manifest lives inside the encrypted staging container.
   - Walks raw **byte** paths, so it's independent of locale, and non-UTF-8 names round-trip.
   - Self-healing: a bad staging copy returns to `STAGING` (original untouched); a failed final verification returns to `RESTORING` (staging kept). Success is never reported without a full hash match on a plain, non-VeraCrypt mount.
@@ -51,3 +51,27 @@ Built: `jetson/poc` (Python 3.6-compatible CLI + engine), 34 unit tests, 9 integ
   - Preflight refuses staging in RAM (tmpfs), FAT32 staging for containers ≥ 4 GiB, and insufficient space (budget: files rounded up to 128 KiB clusters, +10 %, +32 MiB).
 - Fixed: `fsck.exfat -V` exits 16 even on success, so the exfatprogs/exfat-utils detection now keys on output, not exit code.
 - New CLI commands: `decrypt`, `decrypt-resume`, `decrypt-status`. Added `docs/recovery.md` and Phase 3 hardware steps to the runbook.
+
+## 2026-12-14 — Phase 4: Evactis Station (no hardware)
+
+Owner decisions: D7 = local only (kiosk on the Jetson's display, API on loopback); D8 = recovery key shown once plus a header backup on the Station.
+
+- `evactis_poc` was renamed `evactis_engine` (now a library, plus an admin CLI). The drive abstraction moved to `disk.py`, with `prepare_volume_target()` for layout B.
+- **Recovery (D8)** in `recovery.py`: a 160-bit Crockford-base32 key (no I/L/O/U; typing is forgiving).
+  - The volume is created with the key, the header is backed up under the key, and the password is set to the user's.
+  - **Recovery is proven at creation** (backup restored once, then the password re-set and verified).
+  - Test: change the password, "forget" it, recover with the key typed in lowercase with spaces.
+- VeraCrypt create progress is parsed from its `Done: NN%` output.
+- **evactis-helper** (root, stdlib, Python 3.6): JSON-lines over a Unix socket, SO_PEERCRED allow-list, per-field schemas, one running operation at a time, drive monitor with unexpected-removal cleanup, the decryption confirmation gate (password re-entered at confirm), and staging-drive mounting.
+- **evactis-api** (FastAPI 0.124.4 / Pydantic 2.10.6 / Uvicorn 0.33.0 on Python 3.8, **verified to install on Ubuntu 18.04 arm64**): loopback only; Host/Origin/CSRF checks; validation errors never echo input; password policy; SQLite history.
+- **Kiosk UI**: vanilla JS, strict CSP, drive strings via `textContent` only. A recovery-key reveal that must be acknowledged; a typed-serial confirmation for erasing; a typed `DECRYPT` plus password at the decryption gate.
+- **Deployment**: systemd units (helper: no network, capability limit; API: full sandbox), a udev no-automount rule, a kiosk launcher, and an idempotent `install.sh`.
+- Bugs found by tests while building:
+  - `emit(kind, **data)` collided with `kind=` in operation events, so **every operation-finished event raised and was lost** (the API history never recorded outcomes). Fixed; tests now fail on any exception in a background thread.
+  - The API's audit helper had a duplicate `path` argument. It would have crashed every drive endpoint.
+  - SQLite UPSERT needs 3.24; Ubuntu 18.04 has 3.22. Replaced with INSERT OR IGNORE + UPDATE.
+  - pip < 25 needs `distutils`, which 18.04's Python 3.8 lacks. Pinned pip 25.0.1 (the last release for 3.8).
+  - lsblk reports filesystem types only via udev; the helper now probes with `blkid -p` when they're missing.
+  - Whole-disk exFAT/FAT also ends sector 0 with 55AA, so classification checks filesystems before partition tables.
+  - Found while writing the docs: there was no way to mount a second USB drive as a staging location. Added `staging_mount`/`staging_unmount`.
+- Test-hygiene lessons: never call `veracrypt -u` without a target in shared environments (it dismounts every volume, and it killed a parallel run). All cleanups are now scoped to the test's own image. Never `pgrep -f` a pattern that also matches the shell wrapper.

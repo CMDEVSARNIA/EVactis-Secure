@@ -27,9 +27,27 @@ Status: **PROPOSED (Phase 1).** It will be revised in Phase 6.
 ## 3. Station hardening
 
 - Local kiosk access only (D7). API bound to loopback. No inbound network services required. SSH off in production images.
-- Privilege split: unprivileged API, plus a small root helper with a fixed command set, peer-credential checks and systemd sandboxing.
+- Privilege split: a sandboxed, unprivileged API, plus a small root helper with a fixed command set, peer-credential checks, no network and a capability limit (no mount-namespace sandboxing; see §3a).
 - Desktop auto-mount (udisks2/GNOME automount) disabled, so the OS never touches Evactis drives on its own.
 - **If running on the original Jetson Nano (D1-a):** kernel 4.9 receives no security fixes. The appliance must stay offline and unexposed. Userspace patches come through Ubuntu Pro ESM until 2028.
+
+## 3a. Local API and helper (Phase 4)
+
+| Threat | Control |
+|---|---|
+| Network attacker | API bound to 127.0.0.1 only; `IPAddressAllow=localhost`; helper has no network (`PrivateNetwork=yes`) |
+| Malicious web page / DNS rebinding | Host header allow-list; Origin check; `X-Evactis-CSRF` token required on every state change; CSP `default-src 'self'`; `frame-ancestors 'none'` |
+| Other local users or processes | Helper socket 0660 root:evactis **and** SO_PEERCRED uid allow-list (root, evactis-api) |
+| Malformed or hostile requests | Strict schemas at both API (Pydantic, `extra=forbid`) and helper (own validators). Paths restricted to `/dev/sdX`, `/dev/disk/by-id/usb-*` |
+| Hostile USB descriptors (vendor/model strings) | UI inserts them only as text, never HTML |
+| Passwords echoed or logged | Validation errors return field names only. Helper and API logs carry no secrets (tested by scanning logs, operation records, events and history for the passwords and recovery key) |
+| Weak passwords | Policy: ≥ 14 characters with 3 character classes, or a ≥ 5-word passphrase; common words and sequences rejected |
+| Recovery key exposure | Generated in the helper, held in memory only until the UI fetches it once, then wiped. Never stored |
+
+Known limitations:
+- The helper is **not** mount-namespace sandboxed (`ProtectSystem` etc.). Doing so would hide unlocked drives from the kiosk user. Its capability set must be re-validated on hardware (Phase 6).
+- Python cannot guarantee that every copy of a password is wiped from memory (str objects, HTTP buffers). Lifetimes are kept short and no copies are persisted.
+- Anyone with physical access to the kiosk can use it. There is no Station login yet; a station PIN could be added if required.
 
 ## 4. Destructive-operation safeguards
 

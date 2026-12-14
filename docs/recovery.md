@@ -6,7 +6,7 @@ Power cut, drive unplugged, crash or error: **do not panic, and do not format an
 Every decryption is journaled. Find it with:
 
 ```bash
-sudo python3 -m evactis_poc decrypt-status
+sudo python3 -m evactis_engine decrypt-status
 ```
 
 Then match the `state` it reports:
@@ -22,7 +22,7 @@ Then match the `state` it reports:
 
 Resume:
 ```bash
-sudo python3 -m evactis_poc decrypt-resume <journal.json> /dev/disk/by-id/usb-<drive>
+sudo python3 -m evactis_engine decrypt-resume <journal.json> /dev/disk/by-id/usb-<drive>
 ```
 
 Rules the engine enforces on resume:

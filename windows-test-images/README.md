@@ -1,6 +1,6 @@
 # Optional early Windows test (no Jetson needed)
 
-Two 32 MiB images created on Linux by `evactis-poc` (VeraCrypt 1.26.31, AES-256-XTS, **Argon2id**, exFAT).
+Two 32 MiB images created on Linux by `evactis-engine` (VeraCrypt 1.26.31, AES-256-XTS, **Argon2id**, exFAT).
 They answer the open part of **D2** (does layout B avoid the Windows "format this disk" prompt?) and confirm that Linux-made drives open on Windows.
 
 | File | Layout | SHA-256 |

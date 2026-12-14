@@ -3,7 +3,7 @@
 ## How to run
 
 ```bash
-cd jetson/poc
+cd jetson/engine
 python3 -m pytest -m "not integration"   # unit tests: no root, no hardware
 sudo python3 -m pytest                   # + integration: real VeraCrypt volumes on loop devices
 ```
@@ -33,6 +33,20 @@ They need root, FUSE, `losetup`, `sfdisk`, `mkfs.exfat` and VeraCrypt 1.26.31.
 | Decrypt: corrupted staging copy | Detected by re-hash; job returns to `STAGING`; original untouched; resume completes | integration |
 | Decrypt: failed final verification | Tampered restored file: success **not** reported; back to `RESTORING` with staging kept; resume completes | integration |
 | **Decrypt: power loss ×11** | Child process SIGKILLed mid-staging, at `STAGED`, `STAGED_VERIFIED`, `REFORMATTING`, **after headers wiped but before the partition table** (A and B), at `RESTORING`, mid-restore (A and B), at `VERIFYING`, at `CLEANUP`. Then mappings, mounts and loops are torn down (simulated reboot) and the job resumes in a fresh process. Asserts: before the point of no return the encrypted drive still opens with identical content; after it the staging copy exists; every resume ends `COMPLETE` with hash-identical files | integration |
+
+### Station (`jetson/station`, Phase 4)
+
+| Area | Test | Kind |
+|---|---|---|
+| Helper protocol | Valid request parses; bad JSON, unknown command, extra/missing args, non-`/dev` paths, `/dev/mmcblk0`, shell metacharacters, empty or newline passwords, short new passwords, bad layout, partial identity, wrong confirm word, path-traversal op id, oversize lines all rejected; secrets never echoed in errors | unit |
+| Helper access control | Socket is 0660; an allowed uid gets answers; a non-allowed uid is refused (`forbidden`) | unit |
+| API security | DNS-rebinding Host rejected; cross-origin POST rejected; POST without CSRF token rejected; CSP / no-store / X-Frame-Options set; 422 errors never echo the password; extra fields rejected; weak password refused before reaching the helper; history contains no password; recovery key released once; helper refusals map to 409; decrypt confirm needs the exact word; password policy table | unit |
+| Recovery (D8) | Key format (8×4 Crockford base32, unique), forgiving input normalisation, garbage rejected, header backups found newest first; drive classification | unit |
+| **Helper lifecycle** | On a real VeraCrypt volume, through the helper service: identity mismatch refused → encrypt with **proven recovery** (stages, progress 100 %, op event emitted) → key handed out once → unlock → write → refuse verify while unlocked → lock → wrong password fails cleanly → change password → recover with key typed sloppily → verify → read back → staging outside approved roots refused → decrypt, **cancel at the gate** (drive unchanged, staging destroyed) → decrypt again and confirm → plain drive. No password or key in logs, operation records or events | integration |
+| Unexpected removal | An unlocked drive vanishes → monitor unmounts, closes the volume, emits `unexpected_removal` | integration |
+| Staging drive | Plain exFAT drive mounted as staging, listed as a location, refused as an encryption target while mounted, unmounted | integration |
+| Recovery engine | Create with proven recovery; key not present in any stored file; backup is 0600; recovery key is not the live password; recover after a "forgotten" password | integration |
+| **Kiosk end to end** (`tests/e2e/run.sh`) | Headless Chromium against the real helper server, socket and API (running as a separate unprivileged user): wrong serial confirmation refused; weak password refused; encrypt (layout B) with progress; recovery key reveal (Done disabled until acknowledged); unlock, write a file, lock; forgot password → recovery key; decrypt with gate confirmation; history page shows no secrets; zero console or CSP errors | e2e |
 
 ## Results
 
