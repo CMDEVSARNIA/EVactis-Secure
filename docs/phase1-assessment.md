@@ -120,6 +120,7 @@ About Argon2id [Certain: VeraCrypt release notes / Argon2id page]: VeraCrypt rec
 
 - **For:** much more resistant to GPU password cracking than PBKDF2. This matters because the drive is portable and can be stolen.
 - **Against:** every Windows PC needs VeraCrypt ≥ 1.26.29. Ubuntu 18.04's cryptsetup can't open such volumes, so unlocking on the Jetson must use VeraCrypt itself (slower FUSE path) instead of the kernel's dm-crypt [Likely]. A current VeraCrypt build on Ubuntu 18.04 arm64 is unverified [Guessing].
+- *Update (Phase 2 prep):* VeraCrypt on Linux maps volumes through kernel dm-crypt by default, falling back to FUSE only when dm-crypt is missing [Certain: source code], so there's no unlock-speed penalty. VeraCrypt 1.26.31 builds and self-tests on Ubuntu 18.04 arm64 [Certain in emulation; Likely on the real board]. Argon2id was approved (D3).
 
 ---
 
@@ -229,7 +230,7 @@ A VeraCrypt password change only re-encrypts the header. The data key stays the 
 
 | Dependency | Purpose | Availability on Ubuntu 18.04 arm64 |
 |---|---|---|
-| **VeraCrypt (console build)** | Create volumes, change passwords, back up and restore headers | No official arm64 package for 18.04. Official arm64 `.deb`s exist only for Ubuntu 24.04/26.04 and Debian 13, plus an aarch64 AppImage, probably built against a newer glibc [Certain for the list; Likely for glibc]. **Plan: build 1.26.31 from source with `NOGUI=1`.** The 1.26.30 notes say builds on old GCC were restored [Certain]. Build success on 18.04 is unverified [Guessing] |
+| **VeraCrypt (console build)** | Create volumes, change passwords, back up and restore headers | No official arm64 package for 18.04. Official arm64 `.deb`s exist only for Ubuntu 24.04/26.04 and Debian 13, plus an aarch64 AppImage, probably built against a newer glibc [Certain for the list; Likely for glibc]. **Plan: build 1.26.31 from source with `NOGUI=1`** (`scripts/build-veracrypt.sh`). *Update:* builds and passes self-tests on Ubuntu 18.04 arm64 under emulation [Certain]. Needs runtime packages `libwxbase3.0-0v5 libfuse2 libpcsclite1` |
 | cryptsetup | Fast unlock and verify (PBKDF2 volumes only), LUKS2 staging | 2.0.2 in archive [Likely]. LUKS2 supported since 2.0 [Certain] |
 | libfuse 2.x | VeraCrypt Linux mounting | In archive [Likely] |
 | exfat-fuse, exfat-utils | exFAT on kernel 4.9 | universe [Likely] |

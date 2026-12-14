@@ -2,11 +2,11 @@
 
 Status key: **PENDING** (awaiting the product owner) · **APPROVED** · **REJECTED**
 
-Nothing past Phase 1 starts until D1–D6 are decided. D7–D11 can be decided before the phase that needs them.
+D1–D6 were approved by the product owner on 2026-12-14 as recommended. D7–D11 are still pending; each is needed before the phase noted.
 
 ---
 
-## D1 — Station hardware platform · PENDING · blocks Phase 2
+## D1 — Station hardware platform · **APPROVED 2026-12-14**: (a) original Nano for development/PoC; choose (b) or (c) before shipping
 
 The original Jetson Nano is stuck on Ubuntu 18.04 with kernel 4.9. Both are end-of-life, and the kernel gets no more security fixes. The GPU does nothing for this workload.
 
@@ -20,7 +20,7 @@ The original Jetson Nano is stuck on Ubuntu 18.04 with kernel 4.9. Both are end-
 
 ---
 
-## D2 — On-drive layout · PENDING · blocks Phase 2
+## D2 — On-drive layout · **APPROVED 2026-12-14**: build and test both. Choose **B** if Windows testing confirms it avoids the format prompt
 
 | Option | What's on the drive | Honest claim | Windows behaviour (to verify in Phase 2) |
 |---|---|---|---|
@@ -33,7 +33,7 @@ In option B, the plaintext partition table reveals only "one partition of type X
 
 ---
 
-## D3 — Password key-derivation function · PENDING · decided after the Phase 2 build test
+## D3 — Password key-derivation function · **APPROVED 2026-12-14**: Argon2id, conditional on the Jetson build (condition met in emulation, see dev log). Fallback: PBKDF2-SHA-512
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -44,7 +44,7 @@ In option B, the plaintext partition table reveals only "one partition of type X
 
 ---
 
-## D4 — Inner filesystem · PENDING
+## D4 — Inner filesystem · **APPROVED 2026-12-14**: exFAT
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -56,7 +56,7 @@ In option B, the plaintext partition table reveals only "one partition of type X
 
 ---
 
-## D5 — Windows unlock integration · PENDING · blocks Phase 5
+## D5 — Windows unlock integration · **APPROVED 2026-12-14**: VeraCrypt driver interface; (i) user-installed VeraCrypt for pilots, (ii) after legal review
 
 **Recommendation:** use the VeraCrypt driver's mount interface directly from Evactis Unlocker (assessment §4.1, option C). The CLI is rejected because it puts the password in the process command line.
 
@@ -68,7 +68,7 @@ Recommendation: (i) for pilot users, (ii) for the commercial product after legal
 
 ---
 
-## D6 — Permanent decryption design · PENDING · blocks Phase 3
+## D6 — Permanent decryption design · **APPROVED 2026-12-14**: Station only, LUKS2 staging on a second drive, file-level copy by default
 
 1. **Where:** Station only. Unlocker shows "Use Evactis Station" (assessment §4.5). **Recommended.**
 2. **Staging target:** a second USB drive or SSD by default, with an encrypted LUKS2 staging volume that is crypto-erased afterwards. The Jetson's local storage is allowed only when it has enough free space. **Recommended.**

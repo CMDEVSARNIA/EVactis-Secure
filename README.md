@@ -9,8 +9,8 @@ Encryption is provided by **VeraCrypt** (AES-256-XTS) using its documented volum
 
 ## Project status
 
-**Phase 1 — Technical assessment: complete except on-device hardware inspection. Awaiting architecture approval.**
-There is no destructive code in this repository.
+**Phase 1 approved (D1–D6). Phase 2 prepared without hardware.** VeraCrypt build, proof-of-concept CLI and automated tests are ready. Next: run [docs/phase2-runbook.md](docs/phase2-runbook.md) on the Jetson.
+The PoC CLI **can erase USB drives**. It is guarded (USB-only, system-disk exclusion, typed serial confirmation, identity re-check before writing) and must only be used on disposable drives.
 
 | Document | Contents |
 |---|---|
@@ -19,6 +19,10 @@ There is no destructive code in this repository.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Proposed architecture |
 | [SECURITY.md](SECURITY.md) | Threat model, secret handling, known limitations |
 | [docs/development-log.md](docs/development-log.md) | Running log |
+| [docs/phase2-runbook.md](docs/phase2-runbook.md) | Hardware steps for Phase 2 |
+| [docs/testing.md](docs/testing.md) | Test inventory and results |
+| `jetson/poc/` | Phase 2 proof-of-concept CLI (`python3 -m evactis_poc`) |
+| `scripts/build-veracrypt.sh` | Verified VeraCrypt source build for the Jetson |
 
 ## Next step for the product owner
 
