@@ -1,5 +1,7 @@
 # Installing Evactis Station
 
+For the illustrated, user-facing version, see the [Evactis Secure setup guide (PDF)](setup/Evactis-Secure-Setup-Guide.pdf). This page is the technical reference.
+
 Target: Jetson Nano with JetPack 4.6.x (Ubuntu 18.04, arm64). The installer also works on newer Ubuntu.
 The Station is a **local-only appliance** (Decision D7). Its UI runs on the Jetson's own display, and nothing listens on the network.
 

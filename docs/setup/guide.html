@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Evactis Secure setup guide</title>
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<main>
+
+<h2 class="chapter first"><span class="no"></span>Contents</h2>
+<ol class="toc">
+  <li><span class="no">1</span>How Evactis Secure fits together<span class="pg" data-ch="1"></span></li>
+  <li><span class="no">2</span>Before you start<span class="pg" data-ch="2"></span></li>
+  <li><span class="no">3</span>Set up Evactis Station<span class="pg" data-ch="3"></span></li>
+  <li><span class="no">4</span>Set up Evactis Unlocker on Windows<span class="pg" data-ch="4"></span></li>
+  <li><span class="no">5</span>Encrypt your first drive<span class="pg" data-ch="5"></span></li>
+  <li><span class="no">6</span>Use an Evactis drive on Windows<span class="pg" data-ch="6"></span></li>
+  <li><span class="no">7</span>Keep your drives and the Station safe<span class="pg" data-ch="7"></span></li>
+  <li><span class="no">8</span>Troubleshooting<span class="pg" data-ch="8"></span></li>
+  <li><span class="no">9</span>Reference and release status<span class="pg" data-ch="9"></span></li>
+</ol>
+
+<!-- =============================================================== 1 -->
+<h2 class="chapter"><span class="no">1</span>How Evactis Secure fits together</h2>
+<p class="lead">Evactis Secure encrypts whole USB drives. You create encrypted drives on a dedicated appliance, then open them on Windows computers with their password.</p>
+
+<div class="system">
+  <div class="product station">
+    <h3>Evactis Station</h3>
+    <p>The appliance: a Jetson computer with its own screen. It encrypts drives, unlocks and checks them, restores access with a recovery key, and permanently removes encryption when you no longer need it.</p>
+  </div>
+  <div class="product unlocker">
+    <h3>Evactis Unlocker</h3>
+    <p>A small Windows app in the notification area. When you plug in an Evactis drive, it asks for the password, opens the drive in File Explorer, and locks it again when you are done.</p>
+  </div>
+</div>
+
+<p>Drives are encrypted with <strong>VeraCrypt</strong> (AES-256, with the password protected by Argon2id), an established open-source encryption engine. Evactis adds the appliance, the safety checks and the user interface; it does not invent its own cryptography.</p>
+
+<div class="callout">
+  <p class="title">Where each job happens</p>
+  <ul>
+    <li>Encrypting a drive, recovering a forgotten password and removing encryption: <strong>on the Station only</strong>.</li>
+    <li>Opening, using and locking an encrypted drive: on the Station or on any Windows PC with Evactis Unlocker.</li>
+  </ul>
+</div>
+
+<!-- =============================================================== 2 -->
+<h2 class="chapter"><span class="no">2</span>Before you start</h2>
+
+<h3>For Evactis Station</h3>
+<table>
+  <tr><th style="width:38%">You need</th><th>Notes</th></tr>
+  <tr><td>NVIDIA Jetson Nano developer kit with a microSD card (32 GB or larger)</td><td>Flashed with JetPack 4.6.6, the last release for this board.</td></tr>
+  <tr><td>Display, keyboard and mouse (or a touchscreen)</td><td>The Station has its own screen. It is never used over a network.</td></tr>
+  <tr><td>Internet access, once</td><td>Only during installation, to download packages and the VeraCrypt source.</td></tr>
+  <tr><td>A second USB drive, optional</td><td>Used as temporary space when removing encryption from large drives.</td></tr>
+</table>
+
+<h3>For each Windows computer</h3>
+<table>
+  <tr><th style="width:38%">You need</th><th>Notes</th></tr>
+  <tr><td>Windows 10 (22H2) or Windows 11</td><td>An administrator account is needed once, to install the two prerequisites below. Day-to-day use needs no administrator rights.</td></tr>
+  <tr><td>VeraCrypt 1.26.31</td><td>Provides the encryption driver. Evactis Unlocker uses it; you never open VeraCrypt yourself.</td></tr>
+  <tr><td>.NET 8 Desktop Runtime (x64)</td><td>Free from Microsoft.</td></tr>
+</table>
+
+<h3>USB drives</h3>
+<div class="callout important">
+  <p class="title">Use new drives, or drives that never held sensitive data</p>
+  <p>Encrypting a drive erases everything on it. Flash drives can also keep hidden copies of old data in places encryption cannot reach, so data written before encryption may not be fully removed.</p>
+</div>
+
+<!-- =============================================================== 3 -->
+<h2 class="chapter"><span class="no">3</span>Set up Evactis Station</h2>
+<p class="lead">About one hour, most of it waiting for the installer.</p>
+
+<h3>Install</h3>
+<ol class="steps">
+  <li>Flash the microSD card with <strong>JetPack 4.6.6</strong> using NVIDIA's instructions, start the Jetson and complete Ubuntu's first-start setup. Create your own administrator account; Evactis creates its own accounts later.</li>
+  <li>Connect the Jetson to the internet and open a terminal.</li>
+  <li>Get the Evactis Secure software from your administrator or repository and change into its folder:
+<pre><code>git clone &lt;your Evactis Secure repository&gt; evactis-secure
+cd evactis-secure</code></pre></li>
+  <li>Run the installer:
+<pre><code>sudo deployment/install.sh</code></pre>
+  It installs the system packages, builds VeraCrypt from its signature-checked source (15 to 30 minutes on a Jetson Nano), creates the Evactis accounts and services, and stops the desktop from opening USB drives on its own. It is safe to run again.</li>
+  <li>Make the Station open its screen automatically. Edit <code>/etc/gdm3/custom.conf</code> and set:
+<pre><code>[daemon]
+AutomaticLoginEnable=true
+AutomaticLogin=evactis-kiosk</code></pre></li>
+  <li>Restart the Jetson. The Evactis Station screen opens full-screen and shows <strong>Ready</strong> in the top right corner.</li>
+</ol>
+
+<figure>
+  <img src="img/station-drive.png" alt="Evactis Station screen with two connected drives">
+  <figcaption>Evactis Station. Each connected drive appears as a plate showing its maker, size and serial number.</figcaption>
+</figure>
+
+<h3>Check the installation</h3>
+<pre><code>systemctl status evactis-helper evactis-api
+journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.sock (VeraCrypt 1.26.31)"</code></pre>
+
+<h3>Lock the Station down</h3>
+<ol class="steps">
+  <li>Disconnect the network cable and turn off Wi-Fi. The Station does not need a network after installation.</li>
+  <li>Turn off remote login:
+<pre><code>sudo systemctl disable --now ssh</code></pre></li>
+  <li>If the installer warned about a <strong>swap file</strong>, remove it (the built-in compressed RAM swap is fine). A swap file could write passwords to the memory card.</li>
+</ol>
+
+<!-- =============================================================== 4 -->
+<h2 class="chapter"><span class="no">4</span>Set up Evactis Unlocker on Windows</h2>
+<p class="lead">About ten minutes per computer.</p>
+
+<ol class="steps">
+  <li>Sign in with an administrator account.</li>
+  <li>Download <strong>VeraCrypt 1.26.31</strong> for Windows from <span class="mono">veracrypt.io</span> and install it with the standard (not portable) installation. You do not need to open it.</li>
+  <li>Download and install the <strong>.NET 8 Desktop Runtime (x64)</strong> from <span class="mono">dotnet.microsoft.com</span>.</li>
+  <li>Sign in as the person who will use the drives. From here on, no administrator rights are needed.</li>
+  <li>Check the Evactis Unlocker download before opening it. In PowerShell:
+<pre><code>Get-FileHash .\EvactisUnlocker-0.5.0-preview-win-x64.zip</code></pre>
+  The SHA-256 value must match the one published with the release.</li>
+  <li>Unzip it to <span class="mono">%LOCALAPPDATA%\Programs\Evactis Unlocker</span> and run <strong>EvactisUnlocker.exe</strong>. Pre-release builds are not yet code-signed, so Windows SmartScreen may warn; choose <em>More info</em>, then <em>Run anyway</em>, only for a file whose hash you checked.</li>
+  <li>To start it at every sign-in, press <span class="mono">Win+R</span>, enter <span class="mono">shell:startup</span>, and place a shortcut to <span class="mono">EvactisUnlocker.exe</span> in the folder that opens.</li>
+  <li>Right-click the Evactis icon in the notification area and choose <strong>Evactis drives…</strong>. It should say <strong>VeraCrypt is ready.</strong></li>
+</ol>
+
+<div class="callout">
+  <p class="title">If it says the VeraCrypt version is not supported</p>
+  <p>Evactis Unlocker only works with VeraCrypt versions it has been tested with (currently 1.26.31). After a VeraCrypt update, wait for the matching Evactis Unlocker update before using drives on that computer.</p>
+</div>
+
+<!-- =============================================================== 5 -->
+<h2 class="chapter"><span class="no">5</span>Encrypt your first drive</h2>
+<p class="lead">Done on the Station. Everything on the drive is erased.</p>
+
+<div class="with-figure">
+<ol class="steps">
+  <li>Plug the drive into the Station. Within a few seconds it appears as a plate on the left; select it. It should say <em>Empty drive</em> or <em>Not encrypted</em>.</li>
+  <li>Choose <strong>Encrypt this drive…</strong> and keep the recommended layout (<em>Standard: one protected partition</em>).</li>
+  <li>Choose a password: at least 14 characters mixing letters, digits and symbols, or a passphrase of five or more words. The Station rejects weak passwords and explains why.</li>
+  <li>Type the <strong>last four characters of the serial number</strong> shown on the plate. This makes sure you erase the drive you meant to.</li>
+  <li>Choose <strong>Erase and encrypt</strong>. Every part of the drive is overwritten, which takes from minutes to hours depending on its size. Keep it plugged in.</li>
+  <li>When it finishes, the Station shows the drive's <strong>recovery key</strong>, once. Write it down or print it, tick the box, and choose <strong>Done</strong>.</li>
+</ol>
+<figure>
+  <img src="img/station-encrypt.png" alt="Encrypt this drive form">
+  <figcaption>Encrypting a drive: the serial number check comes last, just before anything is erased.</figcaption>
+</figure>
+</div>
+
+
+
+<figure>
+  <img src="img/station-recovery-key.png" alt="Recovery key shown once">
+  <figcaption>The recovery key (example shown). It is not stored anywhere. Without it, a forgotten password cannot be recovered.</figcaption>
+</figure>
+
+<div class="callout important">
+  <p class="title">Store recovery keys away from their drives</p>
+  <p>Anyone holding a drive and its recovery key can open it. A recovery key only works on the Station that encrypted the drive (see chapter 7 for backing that up).</p>
+</div>
+
+<!-- =============================================================== 6 -->
+<h2 class="chapter"><span class="no">6</span>Use an Evactis drive on Windows</h2>
+
+<ol class="steps">
+  <li>Plug the drive in. Evactis Unlocker asks for its password and shows the drive's maker and serial number, so you can check it is the right drive.</li>
+  <li>Enter the password and choose <strong>Unlock</strong>. Checking the password takes a few seconds. File Explorer then opens on the drive, usually as drive <span class="mono">Z:</span>.</li>
+  <li>Work with your files as usual.</li>
+  <li>When finished, close the files, open <strong>Evactis drives…</strong> from the notification area, and choose <strong>Lock</strong>. Then remove the drive.</li>
+</ol>
+
+<figure>
+  <div class="win-prompt">
+    <div class="bar">Evactis drive detected</div>
+    <div class="body">
+      <div class="mini-plate"><b>SanDisk Ultra (32 GB)</b><div class="s">4C531001470915</div></div>
+      Password
+      <div class="field">••••••••••••••</div>
+      <span class="btn primary">Unlock</span><span class="btn">Not now</span>
+    </div>
+  </div>
+  <figcaption>Illustration of the Evactis Unlocker password prompt.</figcaption>
+</figure>
+
+<div class="callout important">
+  <p class="title">Never let Windows format an Evactis drive</p>
+  <p>Windows cannot read an encrypted drive on its own, and may offer to <em>Format</em> or <em>Initialize</em> it. <strong>Always choose Cancel.</strong> Formatting destroys the encryption header and can destroy files. If it happens, see chapter 8.</p>
+</div>
+
+<p>If you unplug a drive while it is unlocked, Evactis Unlocker closes it and warns you. Files saved in the last moments may be incomplete, so always lock first.</p>
+
+<!-- =============================================================== 7 -->
+<h2 class="chapter"><span class="no">7</span>Keep your drives and the Station safe</h2>
+
+<h3>Back up the Station's recovery headers</h3>
+<p>Recovery keys only work together with a small header backup that the Station keeps for each drive it encrypts. If the Station's memory card fails, <strong>every recovery key stops working</strong>. Back the headers up after encrypting drives:</p>
+<pre><code>sudo tar -C /var/lib/evactis -czf ~/evactis-headers-$(date +%F).tgz headers</code></pre>
+<p>Store the backup on an Evactis-encrypted drive kept in a safe place. On their own, the headers do not open any drive; they still need each drive's recovery key.</p>
+
+<h3>Good practice</h3>
+<ul>
+  <li>Keep the Station offline and physically secure. Anyone who can use its screen can use its functions.</li>
+  <li>Changing a password does not fully revoke the old one on a flash drive. If a password was exposed, remove encryption and encrypt the drive again, which creates new keys.</li>
+  <li>A drive's maker, model, serial number and size are visible without the password. Everything stored on it, including file names, is encrypted.</li>
+  <li>Removing encryption permanently happens only on the Station. It copies your files to an encrypted temporary location, checks every file, asks you to confirm, and checks every file again before deleting the temporary copy.</li>
+</ul>
+
+<!-- =============================================================== 8 -->
+<h2 class="chapter"><span class="no">8</span>Troubleshooting</h2>
+<table>
+  <tr><th style="width:34%">What you see</th><th>What to do</th></tr>
+  <tr><td>Station shows <em>Station service unavailable</em></td><td>Restart the Station. If it persists, run <span class="mono">systemctl status evactis-helper evactis-api</span> and contact your administrator.</td></tr>
+  <tr><td>A drive does not appear on the Station</td><td>Wait five seconds, try another USB port. The Station never lists its own system storage.</td></tr>
+  <tr><td><em>Not available: … is mounted</em></td><td>The drive is in use (for example as a staging drive). Stop using it there first.</td></tr>
+  <tr><td><em>Wrong password, or this is not an Evactis drive</em></td><td>Check the password, including keyboard layout and Caps Lock. Encryption cannot tell the two cases apart.</td></tr>
+  <tr><td>Password forgotten</td><td>On the Station that encrypted the drive: select it, choose <strong>Forgot password</strong>, enter the recovery key, choose a new password.</td></tr>
+  <tr><td>Windows formatted or initialised the drive by mistake</td><td>Do not write anything to it. On the Station, choose <strong>Repair after accidental format</strong>. The header is restored from its built-in backup; files in areas Windows overwrote may be damaged.</td></tr>
+  <tr><td>A yellow banner says a decryption was interrupted</td><td>Reconnect the drive and its staging drive, enter the password and choose <strong>Resume</strong>. Your files are safe in the encrypted temporary copy. Never delete it while the banner shows.</td></tr>
+  <tr><td>Windows: <em>Files on Z: are still open</em> when locking</td><td>Close the files and try again. <em>Lock anyway</em> loses unsaved changes in open files.</td></tr>
+  <tr><td>Windows: <em>VeraCrypt is not installed</em> or <em>too old</em></td><td>Install VeraCrypt 1.26.31 (chapter 4).</td></tr>
+</table>
+
+<!-- =============================================================== 9 -->
+<h2 class="chapter"><span class="no">9</span>Reference and release status</h2>
+
+<h3>Versions</h3>
+<table>
+  <tr><th style="width:38%">Component</th><th>Version</th></tr>
+  <tr><td>Evactis Station, Evactis Unlocker</td><td>0.5 (pre-release)</td></tr>
+  <tr><td>VeraCrypt (Station and Windows)</td><td>1.26.31</td></tr>
+  <tr><td>Station operating system</td><td>JetPack 4.6.6 (Ubuntu 18.04)</td></tr>
+  <tr><td>Windows runtime</td><td>.NET 8 Desktop Runtime</td></tr>
+</table>
+
+<h3>Where the Station keeps things</h3>
+<table>
+  <tr><th style="width:38%">Location</th><th>Contents</th></tr>
+  <tr><td class="mono">/var/lib/evactis/headers</td><td>Recovery header backups (back these up)</td></tr>
+  <tr><td class="mono">/var/lib/evactis/journal</td><td>Progress records for decryptions: no file names or passwords</td></tr>
+  <tr><td class="mono">/var/lib/evactis-api/station.db</td><td>History and known drives: no secrets</td></tr>
+  <tr><td class="mono">/media/evactis</td><td>Where unlocked drives open on the Station</td></tr>
+</table>
+
+<h3>Release status</h3>
+<div class="callout status">
+  <p>This is a pre-release edition. The software has passed its automated tests, including simulated power cuts during decryption and an installation on emulated Jetson software. Validation on physical hardware is still pending:</p>
+  <ul>
+    <li>Evactis Station on a physical Jetson Nano with real USB drives</li>
+    <li>Evactis Unlocker on Windows 10 and 11</li>
+  </ul>
+  <p>Until those are complete, use only test drives holding no important data.</p>
+</div>
+
+<p class="colophon">Evactis Secure uses VeraCrypt, distributed under the Apache License 2.0 and the TrueCrypt License 3.0. VeraCrypt is a trademark of its respective owner and is not affiliated with Evactis.</p>
+</main>
+</body>
+</html>

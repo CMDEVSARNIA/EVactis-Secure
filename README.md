@@ -22,6 +22,7 @@ Decisions D1–D8 are approved ([docs/decisions.md](docs/decisions.md)).
 
 | Document | Contents |
 |---|---|
+| [docs/setup/Evactis-Secure-Setup-Guide.pdf](docs/setup/Evactis-Secure-Setup-Guide.pdf) | **Branded setup guide** (Station, Windows Unlocker, first drive). Source: `docs/setup/guide.html`, rebuild with `docs/setup/build.sh` |
 | [docs/installation.md](docs/installation.md) | Installing the Station |
 | [docs/recovery.md](docs/recovery.md) | What to do when something goes wrong |
 | [docs/phase2-runbook.md](docs/phase2-runbook.md) | Hardware validation steps |
