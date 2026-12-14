@@ -1,17 +1,25 @@
 <Window x:Class="EvactisUnlocker.UnlockWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Evactis Unlocker" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        xmlns:local="clr-namespace:EvactisUnlocker"
+        Title="EVACTIS Unlocker" Width="460" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen" Topmost="True" ShowInTaskbar="True"
-        Background="{StaticResource Paper}" Foreground="{StaticResource Ink}" FontSize="14">
+        Icon="pack://application:,,,/Assets/evactis.ico"
+        Background="{StaticResource Paper}" Foreground="{StaticResource Ink}" FontSize="14"
+        FontFamily="{StaticResource Brand}">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="{StaticResource Ink}" Padding="20,12">
-      <TextBlock Text="Evactis drive detected" Foreground="{StaticResource Paper}" FontSize="16"/>
+    <!-- Navy panel with the green sill: the EVACTIS doorway tile -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource NavyPanel}" BorderBrush="{StaticResource LogoGreen}"
+            BorderThickness="0,0,0,6" Padding="20,14">
+      <StackPanel>
+        <local:EvactisLogo Height="22" HorizontalAlignment="Left" Foreground="White"/>
+        <TextBlock Text="Encrypted drive detected" Foreground="{StaticResource OnNavyMuted}" FontSize="13" Margin="0,8,0,0"/>
+      </StackPanel>
     </Border>
     <StackPanel Margin="20">
       <!-- Drive identity: serial in large monospace, like the Station's drive plate -->
-      <Border Background="{StaticResource Plate}" BorderBrush="{StaticResource InkSoft}" BorderThickness="6,1,1,1"
-              CornerRadius="4" Padding="14,10" Margin="0,0,0,16">
+      <Border Background="{StaticResource Plate}" BorderBrush="{StaticResource Green}" BorderThickness="6,1,1,1"
+              CornerRadius="8" Padding="14,10" Margin="0,0,0,16">
         <StackPanel>
           <TextBlock x:Name="DriveTitle" FontWeight="SemiBold"/>
           <TextBlock x:Name="DriveSerial" FontFamily="{StaticResource Mono}" FontSize="22" Margin="0,2,0,0"/>

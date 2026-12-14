@@ -7,6 +7,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>EvactisUnlocker</AssemblyName>
     <RootNamespace>EvactisUnlocker</RootNamespace>
+    <ApplicationIcon>Assets\evactis.ico</ApplicationIcon>
     <!-- WPF code-behind patterns -->
     <NoWarn>$(NoWarn);CA1001;CA1515</NoWarn>
   </PropertyGroup>
@@ -14,6 +15,12 @@
     <!-- WinForms is only used for the tray icon (via the Forms alias): keep its names out of global scope. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Brand: Poppins (SIL OFL) and the icon, from the single shared copy in shared/brand. -->
+    <Resource Include="../../../shared/brand/fonts/Poppins-*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+    <Content Include="../../../shared/brand/fonts/OFL.txt" Link="Licenses/Poppins-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="Assets/evactis.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Evactis.Unlocker.Core/Evactis.Unlocker.Core.csproj" />

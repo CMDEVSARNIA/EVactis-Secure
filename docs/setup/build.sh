@@ -25,7 +25,7 @@ const [, , here, tmp, pages] = process.argv;
     path: tmp + "/body.pdf", format: "A4", printBackground: true,
     margin: { top: "20mm", bottom: "20mm", left: "22mm", right: "22mm" },
     displayHeaderFooter: true, headerTemplate: "<span></span>",
-    footerTemplate: '<div style="width:100%;margin:0 22mm;font-family:Ubuntu,sans-serif;font-size:8pt;color:#4a5a6c;display:flex;justify-content:space-between"><span>Evactis Secure setup guide, version 0.5</span><span><span class="pageNumber"></span> of <span class="totalPages"></span></span></div>',
+    footerTemplate: '<div style="width:100%;margin:0 22mm;font-family:Poppins,sans-serif;font-size:8pt;color:#4a5a6c;display:flex;justify-content:space-between"><span>EVACTIS Secure setup guide, version 0.5</span><span><span class="pageNumber"></span> of <span class="totalPages"></span></span></div>',
   });
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,18 @@
+/* EVACTIS brand tokens (from the EVACTIS email signatures and phone launcher colors.xml,
+   which record that the palette was sampled from evactis.ca and checked against the logo). */
+@font-face { font-family: "Poppins"; font-weight: 400; src: url("fonts/Poppins-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 500; src: url("fonts/Poppins-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 600; src: url("fonts/Poppins-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 800; src: url("fonts/Poppins-ExtraBold.ttf") format("truetype"); }
+:root {
+  --evx-navy: #0A2F5B;        /* primary: header bands, text, primary buttons */
+  --evx-navy-deep: #061D3A;   /* gradient end on navy panels */
+  --evx-green: #5D9518;       /* brand green */
+  --evx-green-light: #71B143; /* the "sill", arrow, the I in the wordmark */
+  --evx-green-deep: #4C7B15;  /* green text on light backgrounds (AA contrast) */
+  --evx-tint: #F1F7E9;        /* light page ground */
+  --evx-line: #D6E3C6;        /* hairlines on light */
+  --evx-muted: #4D6079;       /* secondary text */
+  --evx-on-navy-muted: #C9D7E8;
+  --evx-font: "Poppins", Arial, sans-serif;
+}

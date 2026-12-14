@@ -1,10 +1,18 @@
 <Window x:Class="EvactisUnlocker.DrivesWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Evactis drives" Width="560" Height="420" WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Paper}" Foreground="{StaticResource Ink}" FontSize="14">
+        xmlns:local="clr-namespace:EvactisUnlocker"
+        Icon="pack://application:,,,/Assets/evactis.ico"
+        FontFamily="{StaticResource Brand}"
+        Title="EVACTIS drives" Width="560" Height="420" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Ground}" Foreground="{StaticResource Ink}" FontSize="14">
+  <DockPanel>
+  <Border DockPanel.Dock="Top" Background="{StaticResource NavyPanel}" BorderBrush="{StaticResource LogoGreen}"
+          BorderThickness="0,0,0,6" Padding="20,14">
+    <local:EvactisLogo Height="22" HorizontalAlignment="Left" Foreground="White"/>
+  </Border>
   <DockPanel Margin="20">
-    <TextBlock DockPanel.Dock="Top" Text="Unlocked Evactis drives" FontSize="18" Margin="0,0,0,4"/>
+    <TextBlock DockPanel.Dock="Top" Text="Unlocked drives" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4"/>
     <TextBlock DockPanel.Dock="Top" x:Name="VeraCryptStatus" Foreground="{StaticResource InkSoft}" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -23,7 +31,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate>
             <Border Background="{StaticResource Plate}" BorderBrush="{StaticResource Unlocked}" BorderThickness="6,1,1,1"
-                    CornerRadius="4" Padding="12,8" Margin="0,0,0,8">
+                    CornerRadius="8" Padding="12,8" Margin="0,0,0,8">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button Content="Lock" Tag="{Binding}" Click="Lock_Click"/>
@@ -43,5 +51,6 @@
       <TextBlock x:Name="Empty" Text="No Evactis drive is unlocked. Plug one in to unlock it."
                  Foreground="{StaticResource InkSoft}" TextWrapping="Wrap"/>
     </Grid>
+  </DockPanel>
   </DockPanel>
 </Window>

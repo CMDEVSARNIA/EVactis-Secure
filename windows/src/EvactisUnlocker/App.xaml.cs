@@ -42,7 +42,7 @@ public partial class App : Application
 
         _tray = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Shield,
+            Icon = LoadBrandIcon(),
             Text = "Evactis Unlocker",
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip(),
@@ -58,6 +58,13 @@ public partial class App : Application
             Notify("Evactis Unlocker needs attention", VersionPolicy.Explain(verdict));
 
         ScanForEvactisDrives();
+    }
+
+    private static System.Drawing.Icon LoadBrandIcon()
+    {
+        var info = GetResourceStream(new Uri("pack://application:,,,/Assets/evactis.ico"));
+        using var s = info.Stream;
+        return new System.Drawing.Icon(s, Forms.SystemInformation.SmallIconSize);
     }
 
     // ------------------------------------------------------------- devices

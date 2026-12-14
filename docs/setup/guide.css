@@ -1,69 +1,72 @@
-/* Evactis Secure documentation styles: same tokens as the Station kiosk UI. */
-@font-face { font-family: "Ubuntu"; src: local("Ubuntu"); }
+/* EVACTIS Secure documentation styles: EVACTIS brand (shared/brand/tokens.css). */
+@import url("../../shared/brand/tokens.css");
 :root {
-  --ground: #e6ebef; --ink: #16263a; --ink-soft: #4a5a6c; --plate: #c8d1d9; --plate-edge: #a9b5c0;
-  --paper: #ffffff; --locked: #0e6b66; --unlocked: #a86a12; --danger: #962a2a;
-  --font: "Ubuntu", "DejaVu Sans", sans-serif; --mono: "Ubuntu Mono", "DejaVu Sans Mono", monospace;
+  --ground: var(--evx-tint); --ink: var(--evx-navy); --ink-soft: var(--evx-muted); --plate: var(--evx-tint);
+  --plate-edge: var(--evx-line); --paper: #ffffff; --locked: var(--evx-green-deep); --unlocked: #a86a12; --danger: #962a2a;
+  --font: var(--evx-font); --mono: "Ubuntu Mono", "DejaVu Sans Mono", monospace;
 }
 @page { size: A4; }
 * { box-sizing: border-box; }
-html { font-size: 10.5pt; }
-body { margin: 0; font-family: var(--font); color: var(--ink); line-height: 1.5; background: var(--paper);
+html { font-size: 10pt; }
+body { margin: 0; font-family: var(--font); color: var(--ink); line-height: 1.55; background: var(--paper);
        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
 /* ------------------------------------------------------------ cover */
-.cover { width: 210mm; height: 297mm; background: var(--ink); color: #f6f8fa; position: relative; overflow: hidden; }
-.cover .mark { position: absolute; left: 24mm; top: 30mm; width: 22mm; color: #f6f8fa; }
-.cover h1 { position: absolute; left: 24mm; top: 70mm; margin: 0; font-weight: 300; font-size: 44pt; letter-spacing: .01em; line-height: 1.05; }
-.cover h1 span { display: block; font-weight: 500; }
-.cover .lede { position: absolute; left: 24mm; top: 118mm; width: 120mm; margin: 0; font-size: 13pt; font-weight: 300; color: #c3cfda; }
+.cover { width: 210mm; height: 297mm; color: #fff; position: relative; overflow: hidden;
+         background: linear-gradient(180deg, var(--evx-navy) 0%, var(--evx-navy-deep) 100%); }
+.cover::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12mm; background: var(--evx-green-light); }
+.cover .logo { position: absolute; left: 24mm; top: 30mm; width: 88mm; }
+.cover .tagline { position: absolute; left: 24mm; top: 52mm; margin: 0; font-size: 11pt; font-weight: 500; color: var(--evx-green-light); }
+.cover h1 { position: absolute; left: 24mm; top: 92mm; margin: 0; font-weight: 600; font-size: 40pt; letter-spacing: -.01em; line-height: 1.05; }
+.cover h1 span { display: block; font-weight: 400; color: var(--evx-on-navy-muted); font-size: 26pt; margin-top: 3mm; }
+.cover .lede { position: absolute; left: 24mm; top: 138mm; width: 125mm; margin: 0; font-size: 12pt; color: var(--evx-on-navy-muted); }
 .cover .plate-big {
-  position: absolute; left: 24mm; right: 24mm; bottom: 46mm; padding: 9mm 10mm 8mm;
-  background: linear-gradient(180deg, #d4dce3, var(--plate)); color: var(--ink);
-  border-left: 5mm solid var(--locked); border-radius: 2mm;
+  position: absolute; left: 24mm; right: 24mm; bottom: 52mm; padding: 8mm 10mm 7mm;
+  background: #fff; color: var(--ink); border-left: 5mm solid var(--evx-green); border-radius: 2.5mm;
 }
-.plate-big .who { font-size: 11pt; font-weight: 500; }
-.plate-big .serial { font-family: var(--mono); font-size: 30pt; letter-spacing: .14em; margin: 2mm 0 1mm; }
-.plate-big .state { font-size: 10pt; color: var(--ink-soft); }
-.cover .edition { position: absolute; left: 24mm; bottom: 22mm; font-size: 9pt; color: #9fb0c0; }
+.plate-big .who { font-size: 10.5pt; font-weight: 500; }
+.plate-big .serial { font-family: var(--mono); font-size: 28pt; letter-spacing: .14em; margin: 2mm 0 1mm; }
+.plate-big .state { font-size: 9.5pt; color: var(--ink-soft); }
+.cover .edition { position: absolute; left: 24mm; bottom: 26mm; margin: 0; font-size: 8.5pt; color: var(--evx-on-navy-muted); }
 
 /* ------------------------------------------------------------ body */
 main { max-width: 158mm; margin: 0 auto; }
 h1, h2, h3 { line-height: 1.2; break-after: avoid; }
 h2.chapter {
-  break-before: page; margin: 0 0 6mm; padding-top: 2mm; font-size: 22pt; font-weight: 400;
+  break-before: page; margin: 0 0 6mm; padding: 2mm 0 3mm; font-size: 21pt; font-weight: 600;
+  border-bottom: 1.2mm solid var(--evx-green-light);
   display: grid; grid-template-columns: 14mm 1fr; align-items: baseline;
 }
-h2.chapter .no { font-family: var(--mono); font-size: 18pt; color: var(--locked); }
+h2.chapter .no { font-size: 18pt; font-weight: 800; color: var(--evx-green); }
 h2.first { break-before: auto; }
-h3 { font-size: 12.5pt; font-weight: 500; margin: 7mm 0 2mm; }
+h3 { font-size: 12pt; font-weight: 600; margin: 7mm 0 2mm; }
 p, li { max-width: 72ch; }
 p { margin: 0 0 3mm; }
-.lead { font-size: 12pt; font-weight: 300; color: var(--ink-soft); margin-bottom: 6mm; }
+.lead { font-size: 11.5pt; color: var(--ink-soft); margin-bottom: 6mm; }
 a { color: var(--ink); }
-strong { font-weight: 500; }
+strong { font-weight: 600; }
 
 ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 4mm; }
 ol.steps > li { counter-increment: step; position: relative; padding: 0 0 3.5mm 12mm; break-inside: avoid; }
 ol.steps > li::before {
   content: counter(step); position: absolute; left: 0; top: -0.2mm; width: 8mm; height: 6.4mm;
-  font-family: var(--mono); font-size: 10pt; text-align: center; line-height: 6.4mm;
-  background: var(--plate); border-left: 1.2mm solid var(--ink); border-radius: .8mm;
+  font-size: 9.5pt; font-weight: 600; text-align: center; line-height: 6.4mm; color: #fff;
+  background: var(--ink); border-bottom: .9mm solid var(--evx-green-light); border-radius: .8mm;
 }
 ul { padding-left: 5mm; margin: 0 0 3mm; }
 li { margin-bottom: 1mm; }
 
 pre, code { font-family: var(--mono); }
-code { font-size: 10pt; background: var(--ground); padding: .2mm 1.2mm; border-radius: .6mm; }
+code { font-size: 9.5pt; background: var(--ground); padding: .2mm 1.2mm; border-radius: .6mm; }
 pre { font-size: 9.5pt; line-height: 1.45; background: var(--ground); border-left: 1.2mm solid var(--ink);
       padding: 3mm 4mm; margin: 2mm 0 4mm; white-space: pre-wrap; break-inside: avoid; }
 pre code { background: none; padding: 0; }
 
-.callout { border-left: 1.2mm solid var(--ink-soft); background: #f1f4f6; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+.callout { border-left: 1.2mm solid var(--evx-green); background: var(--evx-tint); padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
 .callout.important { border-color: var(--danger); background: #fbeeee; }
 .callout.status { border-color: var(--unlocked); background: #fdf5e6; }
 .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
-.callout .title { font-weight: 500; margin-bottom: 1mm; }
+.callout .title { font-weight: 600; margin-bottom: 1mm; }
 
 figure { margin: 4mm 0 6mm; break-inside: avoid; }
 figure img { width: 100%; border: .3mm solid var(--plate-edge); border-radius: 1mm; display: block; }
@@ -76,29 +79,30 @@ figcaption { font-size: 9pt; color: var(--ink-soft); margin-top: 1.5mm; }
 
 table { border-collapse: collapse; width: 100%; margin: 2mm 0 5mm; font-size: 9.5pt; break-inside: auto; }
 th, td { text-align: left; vertical-align: top; padding: 1.8mm 2.5mm; border-bottom: .3mm solid var(--plate); }
-th { font-weight: 500; color: var(--ink-soft); border-bottom: .5mm solid var(--plate-edge); }
+th { font-weight: 600; color: var(--ink); border-bottom: .6mm solid var(--evx-green-light); }
 tr { break-inside: avoid; }
 td.mono, span.mono { font-family: var(--mono); }
 
 .toc { list-style: none; padding: 0; margin: 4mm 0 0; }
 .toc li { display: grid; grid-template-columns: 14mm 1fr auto; padding: 2mm 0; border-bottom: .3mm solid var(--plate); max-width: none; }
-.toc .no { font-family: var(--mono); color: var(--locked); }
+.toc .no { font-weight: 800; color: var(--evx-green); }
 .toc .pg { font-family: var(--mono); color: var(--ink-soft); }
 
 .system { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin: 4mm 0 6mm; }
-.product { background: linear-gradient(180deg, #d4dce3, var(--plate)); border-left: 2.5mm solid var(--ink-soft);
-           border-radius: 1mm; padding: 4mm 5mm; break-inside: avoid; }
-.product.station { border-left-color: var(--locked); }
-.product.unlocker { border-left-color: var(--unlocked); }
+.product { background: var(--evx-tint); border: .3mm solid var(--evx-line); border-left: 2.5mm solid var(--ink);
+           border-radius: 1.5mm; padding: 4mm 5mm; break-inside: avoid; }
+.product.station { border-left-color: var(--evx-green); }
+.product.unlocker { border-left-color: var(--evx-navy); }
 .product h3 { margin: 0 0 1mm; }
 .product p { margin: 0; font-size: 9.5pt; }
 
 /* Illustration of the Windows prompt (the app has not been photographed on Windows yet). */
-.win-prompt { width: 112mm; border: .3mm solid var(--plate-edge); border-radius: 1.5mm; overflow: hidden; background: #f6f8fa; font-size: 9pt; }
-.win-prompt .bar { background: var(--ink); color: #f6f8fa; padding: 2.5mm 4mm; font-size: 10pt; }
+.win-prompt { width: 112mm; border: .3mm solid var(--plate-edge); border-radius: 1.5mm; overflow: hidden; background: #fff; font-size: 9pt; }
+.win-prompt .bar { background: linear-gradient(180deg, var(--evx-navy), var(--evx-navy-deep)); color: var(--evx-on-navy-muted); padding: 3mm 4mm 2.5mm; font-size: 8.5pt; border-bottom: 1.4mm solid var(--evx-green-light); }
+.win-prompt .bar img { height: 4.2mm; width: auto; border: 0; border-radius: 0; display: block; margin-bottom: 1.5mm; }
 .win-prompt .body { padding: 4mm; }
-.win-prompt .mini-plate { background: var(--plate); border-left: 1.5mm solid var(--ink-soft); border-radius: .8mm; padding: 2mm 3mm; margin-bottom: 3mm; }
-.win-prompt .mini-plate b { font-weight: 500; }
+.win-prompt .mini-plate { background: #fff; border: .3mm solid var(--evx-line); border-left: 1.5mm solid var(--evx-green); border-radius: 1.2mm; padding: 2mm 3mm; margin-bottom: 3mm; }
+.win-prompt .mini-plate b { font-weight: 600; }
 .win-prompt .mini-plate .s { font-family: var(--mono); font-size: 13pt; letter-spacing: .08em; }
 .win-prompt .field { border: .3mm solid var(--plate-edge); background: #fff; height: 7mm; border-radius: .6mm; margin: 1mm 0 3mm; padding: 1.3mm 2mm; font-family: var(--mono); letter-spacing: .2em; }
 .win-prompt .btn { display: inline-block; padding: 1.8mm 4mm; border: .4mm solid var(--ink); border-radius: .6mm; margin-right: 2mm; }

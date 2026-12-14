@@ -93,3 +93,14 @@ Phase 5 (Windows Unlocker):
 - .NET 8 solution: Core (platform-neutral, tested), Windows adapters, WPF tray app (asInvoker, never admin). 31 tests. Ubuntu's source-built SDK lacks WPF targets, so Microsoft's SDK was used to build the app.
 - Dropped the versioned Windows TFM: it pulled a 23 MB WinRT projection DLL the app never uses.
 - Not run on Windows yet: test plan W1–W11 in `docs/phase5-windows.md`.
+
+## 2026-12-14 — EVACTIS brand applied (Station, Unlocker, setup guide)
+
+- Found the established EVACTIS brand in the owner's own material, not in this repo:
+  - The pinned *EVACTIS Email Signatures* artifact: doorway-E logo geometry, the navy-panel-with-green-sill motif, Poppins, and the "Safe plans. Clear paths." tagline.
+  - The phone-launcher `colors.xml` in Drive: palette sampled from evactis.ca. Navy `#0A2F5B`, greens `#71B143`/`#5D9518`/`#4C7B15`.
+  - The owner chose this over the website-redesign direction.
+- `shared/brand/`: logo and mark SVGs (on dark and on light) generated from that geometry, `tokens.css`, and Poppins bundled under the SIL OFL so the offline Station needs no web fonts. Note: the logo is **redrawn** from the signature artwork, not the master file.
+- Station kiosk: navy header with the logo and green sill, Poppins, and brand colours. A test keeps its copy of the brand files identical to `shared/brand`. Buttons stay navy because white text on the brand green is below AA contrast at kiosk sizes.
+- Windows Unlocker: brand brushes, Poppins embedded as resources, the logo as XAML paths generated from the same SVG, and an app/tray icon of the mark. Builds; not yet seen on Windows.
+- Setup guide: rebuilt in the brand, with new screenshots. Caught and fixed a CSS rule that stretched the logo inside the Windows illustration.

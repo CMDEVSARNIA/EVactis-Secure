@@ -2,9 +2,9 @@
 
 | File | Purpose |
 |---|---|
-| `guide.html`, `cover.html`, `guide.css` | Guide content and Evactis styles (same tokens as the Station UI) |
-| `img/` | Mark (SVG) and Station screenshots |
+| `guide.html`, `cover.html`, `guide.css` | Guide content and styles, built on the EVACTIS brand in `shared/brand` (logo, Poppins, tokens) |
+| `img/` | Station screenshots |
 | `tools/demo_station.py`, `tools/screens.js` | Re-capture screenshots from the real UI with demo drive data (touches no drives) |
 | `build.sh` | Two-pass PDF build: cover + body, contents page numbers filled from the first pass |
 
-Brand assets: when the official Evactis logo and typefaces are delivered, replace `img/evactis-mark.svg` (also inlined in `cover.html`) and the font variables in `guide.css`, then run `./build.sh`.
+Brand: everything comes from `shared/brand` (see its README for sources). When the master logo artwork is available, replace the SVGs there, copy them into the Station's `web/brand/`, re-capture screenshots and run `./build.sh`.
