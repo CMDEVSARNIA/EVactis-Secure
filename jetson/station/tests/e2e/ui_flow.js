@@ -13,7 +13,14 @@ const LONG = 15 * 60 * 1000;
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1 });
   const problems = [];
-  page.on("console", (m) => { if (m.type() === "error") problems.push("console: " + m.text()); });
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    // The browser logs every non-2xx fetch. The test provokes some API 4xx on purpose
+    // (weak password) and asserts the UI's handling of them. Script errors and CSP
+    // violations ("Refused to ...") still fail the run.
+    if (m.text().startsWith("Failed to load resource") && (m.location().url || "").includes("/api/")) return;
+    problems.push("console: " + m.text());
+  });
   page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
   const shot = (n) => page.screenshot({ path: path.join(SHOTS, n + ".png") });
   const step = (t) => console.log("STEP " + t);
@@ -89,7 +96,9 @@ const LONG = 15 * 60 * 1000;
   await page.click("form.task button[type=submit]");
   await page.waitForSelector("text=Files copied and checked", { timeout: LONG });
   const summary = await page.textContent("#sheet-content");
-  if (!summary.includes("1 files")) throw new Error("unexpected staging summary: " + summary);
+  if (!summary.includes("1 file in 0 folders")) throw new Error("unexpected staging summary: " + summary);
+  await page.waitForTimeout(11000);   // one full pending-decryption poll cycle
+  if (await page.isVisible("#banner")) problems.push("'interrupted' banner shown for a decryption that is in progress");
   await shot("09-decrypt-gate");
   await page.fill("#sheet input[type=password]", PW2);
   await page.fill("#sheet input.code", "DECRYPT");
@@ -107,6 +116,9 @@ const LONG = 15 * 60 * 1000;
   await page.waitForTimeout(2500);   // event pump writes outcomes every 2 s
   await page.click("button[data-view=history]");
   await page.waitForTimeout(500);
+  if (!(await page.isVisible("#view-history")) || (await page.isVisible("#view-drives")))
+    throw new Error("History view not shown (or drives view not hidden)");
+  if (await page.isVisible("#banner")) problems.push("interrupted-decryption banner shown after a completed decryption");
   await shot("12-history");
   const html = await page.content();
   for (const secret of [PW1, PW2, key, "board-minutes"]) {

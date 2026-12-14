@@ -128,6 +128,7 @@ def test_full_lifecycle(svc, loopdev, tmp_path, caplog):
     st = wait(svc, svc.handle("decrypt_start", {"path": loopdev, "identity": ident, "password": PW3,
                                                 "staging_dir": staging})["op_id"])
     assert st["state"] == "awaiting_confirmation" and st["result"]["files"] == 1
+    assert svc.handle("decrypt_pending", {}) == []      # held at the gate: not "interrupted"
     assert svc.handle("decrypt_cancel", {"op_id": st["op_id"]})["drive_unchanged"]
     assert os.listdir(staging) == []
     ok(svc, "verify", path=loopdev, password=PW3)            # still encrypted and fine

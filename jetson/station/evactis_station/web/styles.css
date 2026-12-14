@@ -42,6 +42,8 @@ button, input, select { font: inherit; color: inherit; }
 
 main { padding: 1.5rem; }
 .view { display: grid; gap: 1.5rem; }
+/* An author display rule beats the UA's [hidden] rule: restate it. */
+.view[hidden], [hidden] { display: none !important; }
 #view-drives { grid-template-columns: minmax(280px, 380px) 1fr; align-items: start; }
 @media (max-width: 860px) { #view-drives { grid-template-columns: 1fr; } }
 

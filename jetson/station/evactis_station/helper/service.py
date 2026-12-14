@@ -531,9 +531,14 @@ class HelperService(object):
         return {"cancelled": True, "drive_unchanged": True}
 
     def cmd_decrypt_pending(self):
+        """Unfinished decryptions that need the user: not ones this helper is
+        running or holding at the confirmation gate right now."""
+        active = set(os.path.realpath(o.journal) for o in self.ops.values()
+                     if o.journal and o.state not in FINAL)
         return [{"journal": j.path, "state": j.state, "error": j.data.get("error"),
                  "identity": j.data.get("identity"), "staging": j.data.get("container")}
-                for j in decrypt.find_unfinished(self.cfg.journal_dir)]
+                for j in decrypt.find_unfinished(self.cfg.journal_dir)
+                if os.path.realpath(j.path) not in active]
 
     def cmd_decrypt_resume(self, journal, path, password):
         real = os.path.realpath(journal)
@@ -580,9 +585,13 @@ class HelperService(object):
 
 
 def _is_vc_aux(kname):
-    """Loop devices VeraCrypt itself attaches for FUSE volumes are not drives."""
+    """Test mode only: loop devices that are not stand-ins for whole drives
+    (VeraCrypt's own FUSE loops, and offset loops standing in for partitions)."""
     try:
         with open("/sys/block/%s/loop/backing_file" % kname) as f:
-            return ".veracrypt_aux" in f.read()
+            if ".veracrypt_aux" in f.read():
+                return True
+        with open("/sys/block/%s/loop/offset" % kname) as f:
+            return f.read().strip() not in ("", "0")
     except IOError:
         return False

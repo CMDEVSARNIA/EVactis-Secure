@@ -21,7 +21,10 @@ function el(tag, attrs, ...kids) {
   return n;
 }
 const $ = (id) => document.getElementById(id);
-const gb = (b) => (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + " GB";
+const gb = (b) => b >= 1e9 ? (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + " GB"
+                           : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+const driveName = (d) => [d.vendor, d.model].filter(Boolean).join(" ") || "USB drive";
 const last4 = (d) => (d.serial || d.model || d.kname || "").slice(-4);
 
 async function api(method, url, body) {
@@ -119,7 +122,7 @@ function renderDrives() {
       type: "button", class: "plate k-" + cls, "aria-pressed": String(d.path === S.selected),
       onclick: () => { S.selected = d.path; S.panelSig = null; renderDrives(); renderPanel(d); },
     },
-    el("span", { class: "who" }, (d.vendor || "Unknown maker") + " " + (d.model || "") + ", " + gb(d.size_bytes)),
+    el("span", { class: "who" }, driveName(d) + ", " + gb(d.size_bytes)),
     el("span", { class: "serial" }, d.serial || "no serial"),
     el("span", { class: "state" }, d.busy ? "Working…" : label)));
   }));
@@ -134,7 +137,7 @@ function renderPanel(d) {
   if (!d) { p.replaceChildren(el("p", { class: "empty" }, "Select a drive to see what you can do with it.")); return; }
   const [label, cls] = kindOf(d);
   const head = [
-    el("h2", {}, (d.vendor || "Unknown maker") + " " + (d.model || "")),
+    el("h2", {}, driveName(d)),
     el("div", { class: "identity" },
       el("span", { class: "big-serial" }, d.serial || "no serial number"),
       el("span", {}, gb(d.size_bytes)), el("span", {}, d.path)),
@@ -389,7 +392,7 @@ function confirmDecrypt(op) {
   const pw = el("input", { type: "password", autocomplete: "off", maxlength: 128 });
   const word = el("input", { type: "text", class: "code", autocomplete: "off", spellcheck: "false", maxlength: 16 });
   openSheet("Files copied and checked",
-    el("p", {}, r.files + " files in " + r.dirs + " folders (" + gb(r.bytes) + ") are safely copied to the staging location and checked."),
+    el("p", {}, plural(r.files, "file", "files") + " in " + plural(r.dirs, "folder", "folders") + " (" + gb(r.bytes) + ") are copied to the staging location and checked."),
     el("p", { class: "warn" }, "Next, encryption is removed permanently. Anyone with the drive will be able to read these files."),
     el("label", {}, "Drive password", pw),
     el("label", {}, "Type DECRYPT to continue", word),
@@ -420,14 +423,15 @@ async function checkPending() {
   const serial = (j.identity && j.identity.serial) || "unknown";
   const drive = S.drives.find((d) => d.serial && d.serial === serial);
   const pw = el("input", { type: "password", autocomplete: "off", maxlength: 128, "aria-label": "Drive password" });
-  b.replaceChildren(
+  const parts = [
     el("p", {}, "A decryption of drive " + serial + " was interrupted (" + stageText(j.state) + "). " +
       (drive ? "Enter the drive password to continue it." : "Connect that drive and its staging drive to continue.")),
     drive ? el("div", { class: "buttons" }, pw, el("button", { type: "button", class: "btn primary", onclick: async () => {
       try { const r = await api("POST", "/api/decrypt/resume", { journal: j.journal, path: drive.path, password: pw.value });
             pw.value = ""; b.hidden = true; await runOperation(r.op_id, "Resuming decryption"); }
       catch (e) { pw.value = ""; alertSheet("Could not resume", e.message); }
-    } }, "Resume")) : null);
+    } }, "Resume")) : null];
+  b.replaceChildren(...parts.filter(Boolean));
   b.hidden = false;
 }
 
