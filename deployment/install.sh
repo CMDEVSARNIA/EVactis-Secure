@@ -106,10 +106,11 @@ fi
 "$PREFIX/bin/evactis-api" --help >/dev/null || die "evactis-api failed to start (import error?)"
 
 # --- 7. system integration ---------------------------------------------------
+install -d -m 0755 /etc/udev/rules.d /etc/systemd/system
 install -m 0644 "$SRC/deployment/systemd/evactis-helper.service" /etc/systemd/system/
 install -m 0644 "$SRC/deployment/systemd/evactis-api.service" /etc/systemd/system/
 install -m 0644 "$SRC/deployment/udev/99-evactis-no-automount.rules" /etc/udev/rules.d/
-install -d -m 0700 -o evactis-kiosk -g evactis-kiosk /home/evactis-kiosk/.config/autostart
+install -d -m 0700 -o evactis-kiosk -g evactis-kiosk /home/evactis-kiosk/.config /home/evactis-kiosk/.config/autostart
 install -m 0644 -o evactis-kiosk -g evactis-kiosk "$SRC/deployment/kiosk/evactis-kiosk.desktop" \
   /home/evactis-kiosk/.config/autostart/
 install -d -m 0755 /media/evactis /media/evactis-staging
