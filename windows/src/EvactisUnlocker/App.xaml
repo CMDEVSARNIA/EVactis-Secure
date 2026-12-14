@@ -1,0 +1,27 @@
+<Application x:Class="EvactisUnlocker.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+  <Application.Resources>
+    <!-- Same palette as Evactis Station -->
+    <SolidColorBrush x:Key="Ground" Color="#E6EBEF"/>
+    <SolidColorBrush x:Key="Ink" Color="#16263A"/>
+    <SolidColorBrush x:Key="InkSoft" Color="#4A5A6C"/>
+    <SolidColorBrush x:Key="Plate" Color="#C8D1D9"/>
+    <SolidColorBrush x:Key="Paper" Color="#F6F8FA"/>
+    <SolidColorBrush x:Key="Locked" Color="#0E6B66"/>
+    <SolidColorBrush x:Key="Unlocked" Color="#A86A12"/>
+    <SolidColorBrush x:Key="Danger" Color="#962A2A"/>
+    <FontFamily x:Key="Mono">Cascadia Mono, Consolas</FontFamily>
+    <Style TargetType="Button">
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Padding" Value="16,6"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="{StaticResource Ink}"/>
+      <Setter Property="Foreground" Value="{StaticResource Paper}"/>
+    </Style>
+  </Application.Resources>
+</Application>

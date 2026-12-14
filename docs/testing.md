@@ -48,6 +48,18 @@ They need root, FUSE, `losetup`, `sfdisk`, `mkfs.exfat` and VeraCrypt 1.26.31.
 | Recovery engine | Create with proven recovery; key not present in any stored file; backup is 0600; recovery key is not the live password; recover after a "forgotten" password | integration |
 | **Kiosk end to end** (`tests/e2e/run.sh`) | Headless Chromium against the real helper server, socket and API (running as a separate unprivileged user): wrong serial confirmation refused; weak password refused; encrypt (layout B) with progress; recovery key reveal (Done disabled until acknowledged); unlock, write a file, lock; forgot password → recovery key; decrypt with gate confirmation; history page shows no secrets; zero console or CSP errors | e2e |
 
+### Windows Unlocker (`windows/`, Phase 5)
+
+| Area | Test | Kind |
+|---|---|---|
+| Driver ABI | All 35 `MOUNT_STRUCT` offsets and `UNMOUNT_STRUCT` match a golden layout compiled from VeraCrypt 1.26.31's headers with mingw-w64 (Windows x64 ABI); IOCTL codes equal `CTL_CODE` values | unit (any OS) |
+| Serializer | Every written field; bad drive numbers, non-disk paths, embedded NUL, over-long path or password, wrong buffer size rejected; driver results parsed | unit |
+| Secrets | UTF-8 (accented and CJK), wiped on Dispose, lone surrogate / NUL / over-128-byte rejected | unit |
+| Orchestration | Fake driver: correct volume path and letter; password present during the call, **same buffer zeroed after**; driver errors mapped; unsupported VeraCrypt or non-candidate drives never reach the driver; lock maps files-open; shell notified | unit |
+| Policy | Version allow-list fails closed (missing, too old, unvalidated, driver mismatch) | unit |
+| Build | Core, Windows adapters and WPF app build with warnings as errors (Microsoft .NET 8.0.428 SDK on Linux) | build |
+| On Windows | W1–W11 in [phase5-windows.md](phase5-windows.md) §6 | **not run** |
+
 ## Results
 
 | Date | Environment | Result |
@@ -57,6 +69,8 @@ They need root, FUSE, `losetup`, `sfdisk`, `mkfs.exfat` and VeraCrypt 1.26.31.
 | 2026-12-14 | x86_64 container (as row 1): **decryption suite** | End-to-end A + B: **2 passed** (4 min). Failure + power-loss suite: **17 passed, 1 skipped** (33 min). The skip was the RAM-staging test: a stacked `/dev/shm` mount defeated its skip check. Fixed in test and engine (`findmnt` last line = mount in effect). **Rerun: RAM-staging test passed** (staging on tmpfs refused). The same rerun repeated 13 more decryption tests, all passing until the run hit its time limit |
 | — | Real Jetson Nano (JetPack 4.6.x, kernel 4.9, dm-crypt) | not run: needs hardware ([runbook](phase2-runbook.md) step 3) |
 | — | Real USB drives on the Jetson | not run: runbook steps 5–7 |
+| 2026-12-14 | Windows Unlocker core (.NET 8, Linux) | **31 passed**; full solution builds |
+| 2026-12-14 | Emulated Jetson OS: `install.sh` end to end (no systemd) | Install + idempotent re-run OK; API as `evactis-api` reaches the root helper; Host and CSRF guards active. **Found and fixed 5 deployment bugs** (see dev log) |
 | — | Windows 10 / 11 interoperability | not run: `windows-test-images/README.md` or runbook step 8 |
 
 ## Limits of what has been proven so far

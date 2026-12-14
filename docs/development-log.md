@@ -75,3 +75,21 @@ Owner decisions: D7 = local only (kiosk on the Jetson's display, API on loopback
   - Whole-disk exFAT/FAT also ends sector 0 with 55AA, so classification checks filesystems before partition tables.
   - Found while writing the docs: there was no way to mount a second USB drive as a staging location. Added `staging_mount`/`staging_unmount`.
 - Test-hygiene lessons: never call `veracrypt -u` without a target in shared environments (it dismounts every volume, and it killed a parallel run). All cleanups are now scoped to the test's own image. Never `pgrep -f` a pattern that also matches the shell wrapper.
+
+## 2026-12-14 — Phase 4 deployment fixes, Phase 5: Windows Unlocker
+
+Deployment bugs found by the emulated Ubuntu 18.04 arm64 install test, all fixed:
+1. `python -I` ignores `PYTHONPATH`, so **neither systemd service could start**. Added isolated launchers in `/opt/evactis/bin`.
+2. `python3.8-distutils` is a virtual package on 18.04 (provided by `python3-distutils`); without it pip cannot bootstrap. My first diagnosis (the pip version) was wrong and was corrected by a direct probe.
+3. `/etc/udev/rules.d` may not exist; the installer now creates it.
+4. `~/.config` of the kiosk user was created root-owned (Chromium could not write its profile).
+5. The helper created `/run/evactis` with mode 0700 (strict umask), so **the API could not reach the socket**. The E2E harness had masked this by fixing the mode itself. Now explicit `0750`. The API now returns 503 "drive service not reachable" instead of 500.
+
+E2E harness: an ambiguous Playwright selector (`text=Restore access` also matched a heading) stalled the browser test. Submit buttons are now selected structurally.
+
+Phase 5 (Windows Unlocker):
+- Read VeraCrypt 1.26.31 driver and GUI source for the mount interface (single `TC_IOCTL_MOUNT_VOLUME` with packed `MOUNT_STRUCT`; the driver creates the drive letter; UTF-8 passwords; no caller check in the driver).
+- **Golden layout tool**: extracts structs verbatim from VeraCrypt's headers, compiles them with mingw-w64 for the Windows x64 ABI, and reads the offsets back from assembly. All 35 hand-written offsets matched on first comparison. Same approach for the Windows storage structs.
+- .NET 8 solution: Core (platform-neutral, tested), Windows adapters, WPF tray app (asInvoker, never admin). 31 tests. Ubuntu's source-built SDK lacks WPF targets, so Microsoft's SDK was used to build the app.
+- Dropped the versioned Windows TFM: it pulled a 23 MB WinRT projection DLL the app never uses.
+- Not run on Windows yet: test plan W1–W11 in `docs/phase5-windows.md`.

@@ -71,6 +71,9 @@ class HelperServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
             gid = grp.getgrnam(group).gr_gid
             os.chown(path, 0, gid)
             os.chown(parent, 0, gid)
+            # Explicit: makedirs() is subject to the daemon's 0077 umask, which
+            # would leave the directory 0700 and lock the API group out.
+            os.chmod(parent, 0o750)
         os.chmod(path, 0o660)
         self.service = service
         self.allowed_uids = set(allowed_uids)

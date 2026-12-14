@@ -158,6 +158,10 @@ def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True):
             if _audit:
                 store.audit(_audit[0], "refused", _audit[1], _audit[2], error=str(e))
             raise _helper_error(e)
+        except OSError:
+            # Socket missing, refused or permission denied: say so plainly.
+            raise HTTPException(503, detail={"code": "helper_unavailable",
+                                             "message": "The Evactis drive service is not reachable."})
         if _audit:
             store.audit(_audit[0], "requested", _audit[1], _audit[2], op_id=(res or {}).get("op_id"))
         return res

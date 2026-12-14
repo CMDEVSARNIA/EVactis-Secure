@@ -5,3 +5,6 @@ __pycache__/
 windows-test-images/*.img
 build/
 .pytest_cache/
+windows/**/bin/
+windows/**/obj/
+windows/dist/

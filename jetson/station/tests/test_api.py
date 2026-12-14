@@ -137,3 +137,13 @@ def test_decrypt_confirm_requires_exact_word(env):
 ])
 def test_password_policy(pw, ok):
     assert (policy.problems(pw) == []) is ok
+
+
+def test_unreachable_helper_is_503_not_500(tmp_path):
+    class Down(object):
+        def call(self, cmd, **args):
+            raise PermissionError(13, "Permission denied")
+    app = create_app(Down(), str(tmp_path / "s.db"), port=8730, start_event_pump=False)
+    c = TestClient(app, base_url="http://127.0.0.1:8730")
+    r = c.get("/api/session")
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "helper_unavailable"

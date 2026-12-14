@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows-only adapters: DeviceIoControl to the VeraCrypt driver, disk enumeration, shell notifications. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Evactis.Unlocker.Core/Evactis.Unlocker.Core.csproj" />
+  </ItemGroup>
+</Project>

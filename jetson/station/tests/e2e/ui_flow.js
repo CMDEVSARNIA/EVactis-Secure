@@ -34,17 +34,17 @@ const LONG = 15 * 60 * 1000;
   await page.fill("input[name=password]", PW1);
   await page.fill("input[name=password_confirm]", PW1);
   await page.fill("input[name=confirm]", "WRNG");
-  await page.click("text=Erase and encrypt");
+  await page.click("form.task button[type=submit]");
   await page.waitForSelector("text=does not match this drive's serial");   // nothing erased
   await page.fill("input[name=password]", "weakpass");
   await page.fill("input[name=password_confirm]", "weakpass");
   await page.fill("input[name=confirm]", path.basename(LOOP).slice(-4));
-  await page.click("text=Erase and encrypt");
+  await page.click("form.task button[type=submit]");
   await page.waitForSelector(".problems li");                              // policy rejects
   await shot("03-weak-password");
   await page.fill("input[name=password]", PW1);
   await page.fill("input[name=password_confirm]", PW1);
-  await page.click("text=Erase and encrypt");
+  await page.click("form.task button[type=submit]");
   await page.waitForSelector("#sheet .meter");
   await page.waitForTimeout(1500);
   await shot("04-encrypt-progress");
@@ -77,7 +77,7 @@ const LONG = 15 * 60 * 1000;
   await page.fill("input[name=recovery_key]", key.toLowerCase().replace(/-/g, " "));
   await page.fill("input[name=new_password]", PW2);
   await page.fill("input[name=new_password_confirm]", PW2);
-  await page.click("text=Restore access");
+  await page.click("form.task button[type=submit]");   // not the "Restore access with…" heading
   await page.waitForSelector("text=Access restored", { timeout: LONG });
   await closeSheet();
 
@@ -86,7 +86,7 @@ const LONG = 15 * 60 * 1000;
   await page.waitForSelector("select[name=staging]");
   await page.fill("input[name=password]", PW2);
   await shot("08-decrypt-form");
-  await page.click("text=Copy and check files");
+  await page.click("form.task button[type=submit]");
   await page.waitForSelector("text=Files copied and checked", { timeout: LONG });
   const summary = await page.textContent("#sheet-content");
   if (!summary.includes("1 files")) throw new Error("unexpected staging summary: " + summary);

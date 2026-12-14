@@ -58,6 +58,8 @@ In option B, the plaintext partition table reveals only "one partition of type X
 
 ## D5 — Windows unlock integration · **APPROVED 2026-12-14**: VeraCrypt driver interface; (i) user-installed VeraCrypt for pilots, (ii) after legal review
 
+*Implementation (Phase 5):* mount and unmount through `DeviceIoControl` on `\\.\VeraCrypt`, with the struct layout verified against VeraCrypt 1.26.31 headers. Allow-list: 1.26.31 only, so each new VeraCrypt release needs re-validation. See docs/phase5-windows.md.
+
 **Recommendation:** use the VeraCrypt driver's mount interface directly from Evactis Unlocker (assessment §4.1, option C). The CLI is rejected because it puts the password in the process command line.
 
 Sub-decision: **how does VeraCrypt reach the user's PC?**

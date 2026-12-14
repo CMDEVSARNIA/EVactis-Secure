@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>EvactisUnlocker</AssemblyName>
+    <RootNamespace>EvactisUnlocker</RootNamespace>
+    <!-- WPF code-behind patterns -->
+    <NoWarn>$(NoWarn);CA1001;CA1515</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms is only used for the tray icon (via the Forms alias): keep its names out of global scope. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Evactis.Unlocker.Core/Evactis.Unlocker.Core.csproj" />
+    <ProjectReference Include="../Evactis.Unlocker.Windows/Evactis.Unlocker.Windows.csproj" />
+  </ItemGroup>
+</Project>

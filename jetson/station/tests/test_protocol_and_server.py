@@ -82,3 +82,18 @@ def test_peer_uid_not_allowed_is_rejected(tmp_path):
         assert e.value.code == "forbidden"
     finally:
         srv.shutdown()
+
+
+def test_socket_directory_reachable_by_group_despite_strict_umask(tmp_path):
+    import grp as _grp
+    old = os.umask(0o077)
+    try:
+        path = str(tmp_path / "rundir" / "h.sock")
+        group = _grp.getgrgid(os.getegid()).gr_name
+        srv = HelperServer(path, StubService(), {os.geteuid()}, group)
+        try:
+            assert oct(os.stat(os.path.dirname(path)).st_mode & 0o777) == "0o750"
+        finally:
+            srv.server_close()
+    finally:
+        os.umask(old)
