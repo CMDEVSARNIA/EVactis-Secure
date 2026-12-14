@@ -49,7 +49,7 @@ Known limitations:
 - The helper is **not** mount-namespace sandboxed (`ProtectSystem` etc.). Doing so would hide unlocked drives from the desktop user. Its capability set must be re-validated on hardware (Phase 6).
 - Python cannot guarantee that every copy of a password is wiped from memory (str objects, HTTP buffers). Lifetimes are kept short and no copies are persisted.
 - Anyone with physical access to a signed-in desktop of an `evactis-users` account can use the Station, as can any program running as that account (it can read the launch token, and the unlocked drive's files). Treat the Station account like the drives: lock the screen, and do not run untrusted software under it. In kiosk mode, anyone at the screen can use it. A Station PIN could be added if required.
-- In desktop mode the rest of the Jetson (other programs, browser, network use) shares the machine with the Station. That widens what can attack it locally compared with the kiosk. Choose kiosk mode for a dedicated, offline station.
+- In desktop mode the rest of the Jetson (other programs, browser) shares the machine with the Station. That widens what can attack it locally compared with the kiosk. Offline operation is recommended in **both** modes. Offline removes network attackers, but not software you install and run on the Jetson: anything running as the Station account can use the Station and read unlocked drives. Install only software you trust, ideally under a separate account that is not in `evactis-users`.
 
 ## 4. Destructive-operation safeguards
 

@@ -111,7 +111,8 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
 
 <h3>Lock the Station down</h3>
 <ol class="steps">
-  <li>For a dedicated station, disconnect the network cable and turn off Wi-Fi: the Station does not need a network after installation. If the Jetson is shared with other work, keep it on a trusted network only, and keep its software up to date.</li>
+  <li>Disconnect the network cable and turn off Wi-Fi, in desktop mode too. The Station does not need a network after installation, and the Jetson Nano's system no longer receives security fixes. Install any other software you want on the Jetson before you take it offline.</li>
+  <li>Check the clock: <code>date</code>. Without a network the Jetson cannot set its time, and the History view records when each operation happened. If the time is wrong after a power cut, set it with <code>sudo date -s "2027-01-31 14:05"</code>, or fit a backup battery for the board's clock.</li>
   <li>Turn off remote login:
 <pre><code>sudo systemctl disable --now ssh</code></pre></li>
   <li>If the installer warned about a <strong>swap file</strong>, remove it (the built-in compressed RAM swap is fine). A swap file could write passwords to the memory card.</li>

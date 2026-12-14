@@ -26,11 +26,12 @@ fail() {
 if [ "$KIOSK" -eq 1 ]; then          # kiosk session starts before the services: wait
   i=0; until [ -r "$TOKEN_FILE" ] || [ $i -ge 120 ]; do sleep 1; i=$((i + 1)); done
 fi
-if [ ! -e "$TOKEN_FILE" ]; then
-  fail "The EVACTIS Station service is not running. Ask an administrator to check: systemctl status evactis-api"
-fi
 if [ ! -r "$TOKEN_FILE" ]; then
-  fail "This account may not use EVACTIS Secure Station. An administrator can allow it with: sudo usermod -aG evactis-users $(id -un)  (then sign out and back in)."
+  # The token's folder is closed to other accounts, so check the group first.
+  if ! id -nG | tr ' ' '\n' | grep -qx evactis-users; then
+    fail "This account may not use EVACTIS Secure Station. An administrator can allow it with: sudo usermod -aG evactis-users $(id -un)  (then sign out and back in)."
+  fi
+  fail "The EVACTIS Station service is not running. Ask an administrator to check: systemctl status evactis-api"
 fi
 TOKEN="$(cat "$TOKEN_FILE")"
 case "$TOKEN" in *[!A-Za-z0-9_-]*|"") fail "The Station launch token is unreadable. Restart the service: sudo systemctl restart evactis-api";; esac
