@@ -9,7 +9,11 @@ from evactis_station.api import policy      # noqa: E402
 from evactis_station.api.app import create_app   # noqa: E402
 from evactis_station.helperclient import HelperError   # noqa: E402
 
+import os
+import stat
+
 GOOD_PW = "Correct-Horse-Battery-42"
+LAUNCH = "launch-token-for-tests-0123456789abcdef"
 IDENT = {"vendor": "SanDisk", "model": "Ultra", "serial": "4C53", "size_bytes": 16000000000, "transport": "usb"}
 
 
@@ -38,11 +42,70 @@ class FakeHelper(object):
 @pytest.fixture
 def env(tmp_path):
     helper = FakeHelper()
-    app = create_app(helper, str(tmp_path / "s.db"), port=8730, start_event_pump=False)
+    app = create_app(helper, str(tmp_path / "s.db"), port=8730, start_event_pump=False,
+                     launch_token=LAUNCH)
     c = TestClient(app, base_url="http://127.0.0.1:8730")
-    token = c.get("/api/session").json()["csrf"]
-    c.headers["X-Evactis-CSRF"] = token
+    r = c.post("/api/login", json={"token": LAUNCH})
+    assert r.status_code == 200
+    c.headers["X-Evactis-CSRF"] = r.json()["csrf"]
     return c, helper, app
+
+
+def _fresh(app):
+    return TestClient(app, base_url="http://127.0.0.1:8730")
+
+
+def test_api_requires_sign_in(env):
+    _, helper, app = env
+    c = _fresh(app)
+    for path in ("/api/session", "/api/drives", "/api/history"):
+        r = c.get(path)
+        assert r.status_code == 401 and r.json()["detail"]["code"] == "not_signed_in"
+    r = c.post("/api/drives/lock", json={"path": "/dev/sdb"})
+    assert r.status_code == 401 and not any(cmd == "lock" for cmd, _ in helper.calls)
+
+
+def test_wrong_launch_token_refused(env):
+    _, _, app = env
+    c = _fresh(app)
+    r = c.post("/api/login", json={"token": "x" * len(LAUNCH)})
+    assert r.status_code == 401 and "evx_session" not in r.cookies
+    assert c.get("/api/drives").status_code == 401
+
+
+def test_forged_session_cookie_refused(env):
+    _, _, app = env
+    c = _fresh(app)
+    c.cookies.set("evx_session", "made-up-session-id")
+    assert c.get("/api/drives").status_code == 401
+
+
+def test_csrf_token_is_bound_to_its_session(env):
+    c1, helper, app = env
+    c2 = _fresh(app)
+    assert c2.post("/api/login", json={"token": LAUNCH}).status_code == 200
+    c2.headers["X-Evactis-CSRF"] = c1.headers["X-Evactis-CSRF"]
+    r = c2.post("/api/drives/lock", json={"path": "/dev/sdb"})
+    assert r.status_code == 403 and not any(cmd == "lock" for cmd, _ in helper.calls)
+
+
+def test_session_cookie_flags(env):
+    _, _, app = env
+    r = _fresh(app).post("/api/login", json={"token": LAUNCH})
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie
+
+
+def test_launch_token_file_is_group_readable_only(tmp_path):
+    path = str(tmp_path / "launch-token")
+    old = os.umask(0)
+    try:
+        create_app(FakeHelper(), str(tmp_path / "s.db"), port=8730, start_event_pump=False, token_file=path)
+    finally:
+        os.umask(old)
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o640
+    token = open(path).read()
+    assert len(token) >= 32 and token.strip() == token
 
 
 def test_dns_rebinding_host_rejected(env):
@@ -143,7 +206,9 @@ def test_unreachable_helper_is_503_not_500(tmp_path):
     class Down(object):
         def call(self, cmd, **args):
             raise PermissionError(13, "Permission denied")
-    app = create_app(Down(), str(tmp_path / "s.db"), port=8730, start_event_pump=False)
+    app = create_app(Down(), str(tmp_path / "s.db"), port=8730, start_event_pump=False,
+                     launch_token=LAUNCH)
     c = TestClient(app, base_url="http://127.0.0.1:8730")
+    assert c.post("/api/login", json={"token": LAUNCH}).status_code == 200
     r = c.get("/api/session")
     assert r.status_code == 503 and r.json()["detail"]["code"] == "helper_unavailable"

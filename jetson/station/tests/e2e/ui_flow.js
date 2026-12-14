@@ -26,8 +26,17 @@ const LONG = 15 * 60 * 1000;
   const step = (t) => console.log("STEP " + t);
   const closeSheet = async () => { await page.click("#sheet .btn.primary"); await page.waitForSelector("#sheet", { state: "hidden" }); };
 
+  step("signed out without the launch token");
+  const stranger = await browser.newPage();
+  await stranger.goto("http://127.0.0.1:8730/");
+  await stranger.waitForSelector("#signed-out", { state: "visible" });
+  await stranger.goto("http://127.0.0.1:8730/#launch=wrong-token-0123456789abcdef");
+  await stranger.waitForSelector("#signed-out", { state: "visible" });
+  await stranger.close();
+
   step("dashboard");
-  await page.goto("http://127.0.0.1:8730/");
+  await page.goto("http://127.0.0.1:8730/#launch=" + process.env.LAUNCH);
+  await page.waitForFunction(() => location.hash === "");
   const plate = page.locator(".plate", { hasText: "no serial" }).first();
   await plate.waitFor({ timeout: 30000 });
   await shot("01-dashboard");

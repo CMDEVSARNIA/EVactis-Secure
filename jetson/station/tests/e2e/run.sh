@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end kiosk test: real helper + API + UI in headless Chromium, on a
+# End-to-end Station test: real helper + API + UI in headless Chromium, on a
 # disk image. Needs root, VeraCrypt 1.26.31, FUSE, Node with Playwright.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -19,12 +19,15 @@ trap 'kill $APID $HPID 2>/dev/null || true; sleep 2' EXIT   # the harness cleans
 if curl -sf -o /dev/null http://127.0.0.1:8730/; then echo "port 8730 already in use; stop the other API first" >&2; exit 1; fi
 for _ in $(seq 60); do [ -S "$SOCK" ] && break; sleep 0.5; done
 chmod 0750 "$WORK/run"
+install -d -m 0750 -o "$UID_API" "$WORK/api"     # launch token lives here, like /run/evactis-api
 # setpriv execs (no wrapper process), so $APID is the API itself and the trap really stops it.
 (cd / && exec setpriv --reuid "$UID_API" --regid "$(getent group evactis-e2e | cut -d: -f3)" --init-groups \
   env PYTHONPATH="$STATION" python3 -m evactis_station.api --helper-socket "$SOCK" \
-  --db /tmp/evactis-e2e-api.db --port 8730) > "$WORK/api.log" 2>&1 &
+  --db /tmp/evactis-e2e-api.db --port 8730 --token-file "$WORK/api/launch-token") > "$WORK/api.log" 2>&1 &
 APID=$!
-for _ in $(seq 60); do curl -sf http://127.0.0.1:8730/api/session >/dev/null && break; sleep 0.5; done
+for _ in $(seq 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8730/api/session)" = 401 ] && break; sleep 0.5; done
+[ "$(stat -c %a "$WORK/api/launch-token")" = 640 ] || { echo "launch token file is not 0640" >&2; exit 1; }
+LAUNCH="$(cat "$WORK/api/launch-token")"
 LOOP="$(grep -m1 '^LOOP=' "$WORK/helper.log" | cut -d= -f2)"
-NODE_PATH="$(npm root -g 2>/dev/null)" SHOTS="$SHOTS" LOOP="$LOOP" WORK="$WORK" node "$HERE/ui_flow.js"
+NODE_PATH="$(npm root -g 2>/dev/null)" SHOTS="$SHOTS" LOOP="$LOOP" WORK="$WORK" LAUNCH="$LAUNCH" node "$HERE/ui_flow.js"
 echo "screenshots: $SHOTS"

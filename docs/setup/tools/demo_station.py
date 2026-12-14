@@ -49,9 +49,13 @@ class DemoHelper(object):
         return {"op_id": "aaaaaaaaaaaaaaaa"}
 
 
+DEMO_LAUNCH = "demo-launch-token-not-secret"
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1])
     db = os.path.join(tempfile.mkdtemp(), "demo.db")
     app = create_app(DemoHelper(), db, os.path.join(os.path.abspath(STATION), "evactis_station", "web"),
-                     port=port, start_event_pump=False)
+                     port=port, start_event_pump=False, launch_token=DEMO_LAUNCH)
+    print("open http://127.0.0.1:%d/#launch=%s" % (port, DEMO_LAUNCH), flush=True)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

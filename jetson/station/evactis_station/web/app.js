@@ -36,6 +36,7 @@ async function api(method, url, body) {
   try { data = await r.json(); } catch (e) { data = null; }
   if (!r.ok) {
     const d = data && data.detail;
+    if (r.status === 401 && url !== "/api/login") showSignedOut();
     const err = new Error((d && (d.message || (d.problems && d.problems.join(" ")))) ||
                           (d && d.code === "invalid_input" ? "Check these fields: " + d.fields.join(", ") : "") ||
                           (typeof d === "string" ? d : "The Station could not do that."));
@@ -436,18 +437,42 @@ async function checkPending() {
 }
 
 // ------------------------------------------------------------------- start
+function showSignedOut() {
+  S.signedOut = true;
+  $("sheet").hidden = true;
+  $("signed-out").hidden = false;
+  $("health").textContent = "Signed out";
+}
+
+// The launcher opens  http://127.0.0.1:8730/#launch=<token>. The token is read
+// once, exchanged for an HttpOnly session cookie, and removed from the address
+// bar and history so it is never shown or reused.
+function takeLaunchToken() {
+  const m = /^#launch=([A-Za-z0-9_-]{16,128})$/.exec(location.hash);
+  history.replaceState(null, "", location.pathname);
+  return m ? m[1] : null;
+}
+
 async function start() {
   document.querySelectorAll(".views button").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+  const launch = takeLaunchToken();
   for (;;) {
     try {
+      if (launch && !S.csrf) {
+        try { await api("POST", "/api/login", { token: launch }); }
+        catch (e) { if (e.detail && e.detail.code === "bad_token") { showSignedOut(); return; } throw e; }
+      }
       const s = await api("GET", "/api/session");
       S.csrf = s.csrf; S.testMode = !!s.test_mode;
       break;
-    } catch (e) { $("health").textContent = "Waiting for the Station service…"; await sleep(2000); }
+    } catch (e) {
+      if (S.signedOut) return;
+      $("health").textContent = "Waiting for the Station service…"; await sleep(2000);
+    }
   }
   await refresh();
   await checkPending();
-  setInterval(refresh, 3000);
-  setInterval(checkPending, 10000);
+  setInterval(() => { if (!S.signedOut) refresh(); }, 3000);
+  setInterval(() => { if (!S.signedOut) checkPending(); }, 10000);
 }
 document.addEventListener("DOMContentLoaded", start);

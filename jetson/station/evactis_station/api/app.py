@@ -1,10 +1,15 @@
-"""evactis-api: loopback-only HTTP API + kiosk UI (Decision D7: local only).
+"""evactis-api: loopback-only HTTP API + Station UI (Decision D7: local only).
 
 Defences, in order:
   1. Bound to 127.0.0.1 only (uvicorn --host 127.0.0.1).
   2. Host header must be 127.0.0.1/localhost (defeats DNS rebinding).
-  3. State-changing requests need the X-Evactis-CSRF header matching the
-     per-process token, and a same-origin Origin header if one is sent.
+  3. Login: the Jetson may be a shared desktop, so every /api call needs a
+     session. A session is obtained with the per-start LAUNCH TOKEN, which is
+     written to a file only members of the evactis-users group can read; the
+     Station launcher passes it to the window once. Session cookie: HttpOnly,
+     SameSite=Strict. Other local accounts cannot read the token.
+  4. State-changing requests need the X-Evactis-CSRF header matching the
+     session's token, and a same-origin Origin header if one is sent.
      A custom header forces a CORS preflight, which this API never approves.
   4. Strict request models; validation errors never echo the submitted input
      (FastAPI's default would echo passwords back).
@@ -14,6 +19,7 @@ Defences, in order:
 import hmac
 import os
 import secrets
+import stat
 import threading
 import time
 
@@ -96,6 +102,10 @@ class DecryptConfirmReq(Model):
     confirm: str = Field(..., max_length=16)
 
 
+class LoginReq(Model):
+    token: str = Field(..., min_length=16, max_length=128)
+
+
 class OpReq(Model):
     op_id: str = Field(..., pattern=OPID)
 
@@ -111,10 +121,31 @@ def _helper_error(e):
     return HTTPException(status, detail={"code": e.code, "message": str(e)})
 
 
-def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True):
+SESSION_COOKIE = "evx_session"
+SESSION_SECONDS = 12 * 3600
+MAX_SESSIONS = 16
+
+
+def write_launch_token(path, token):
+    """Write the token readable by owner and group only (group = evactis-users)."""
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
+    try:
+        os.write(fd, token.encode("ascii"))
+        os.fchmod(fd, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP)
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
+def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True,
+               launch_token=None, token_file=None):
     app = FastAPI(title="Evactis Station", docs_url=None, redoc_url=None, openapi_url=None)
     store = Store(db_path)
-    csrf = secrets.token_urlsafe(32)
+    launch_token = launch_token or secrets.token_urlsafe(32)
+    if token_file:
+        write_launch_token(token_file, launch_token)
+    sessions = {}                       # session id -> (csrf token, expiry)
     allowed_hosts = {"127.0.0.1:%d" % port, "localhost:%d" % port, "127.0.0.1", "localhost"}
     allowed_origins = {"http://127.0.0.1:%d" % port, "http://localhost:%d" % port}
     app.state.store = store
@@ -122,17 +153,33 @@ def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True):
 
     # ---------------------------------------------------------------- guards
 
+    def current_session(request):
+        sid = request.cookies.get(SESSION_COOKIE, "")
+        entry = sessions.get(sid)
+        if entry is None or entry[1] < time.time():
+            sessions.pop(sid, None)
+            return None
+        return entry
+
     @app.middleware("http")
     async def guard(request: Request, call_next):
         if request.headers.get("host", "") not in allowed_hosts:
             return JSONResponse({"detail": "forbidden host"}, status_code=400)
+        path = request.url.path
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
             if origin is not None and origin not in allowed_origins:
                 return JSONResponse({"detail": "forbidden origin"}, status_code=403)
-            token = request.headers.get("x-evactis-csrf", "")
-            if not hmac.compare_digest(token.encode(), csrf.encode()):
-                return JSONResponse({"detail": "missing or invalid CSRF token"}, status_code=403)
+        if path.startswith("/api/") and path != "/api/login":
+            entry = current_session(request)
+            if entry is None:
+                return JSONResponse({"detail": {"code": "not_signed_in",
+                                                "message": "Open EVACTIS Secure Station from the applications menu."}},
+                                    status_code=401)
+            if request.method not in ("GET", "HEAD"):
+                token = request.headers.get("x-evactis-csrf", "")
+                if not hmac.compare_digest(token.encode(), entry[0].encode()):
+                    return JSONResponse({"detail": "missing or invalid CSRF token"}, status_code=403)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -173,10 +220,28 @@ def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True):
 
     # ---------------------------------------------------------------- routes
 
+    @app.post("/api/login")
+    def login(r: LoginReq):
+        if not hmac.compare_digest(r.token.encode(), launch_token.encode()):
+            store.audit("login", "refused")
+            raise HTTPException(401, detail={"code": "bad_token", "message": "This Station window is out of date. Open it again from the applications menu."})
+        now = time.time()
+        for old in [k for k, v in sessions.items() if v[1] < now]:
+            del sessions[old]
+        while len(sessions) >= MAX_SESSIONS:          # oldest window is signed out
+            del sessions[min(sessions, key=lambda k: sessions[k][1])]
+        sid, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        sessions[sid] = (csrf, now + SESSION_SECONDS)
+        store.audit("login", "ok")
+        resp = JSONResponse({"csrf": csrf})
+        resp.set_cookie(SESSION_COOKIE, sid, httponly=True, samesite="strict", max_age=SESSION_SECONDS, path="/")
+        return resp
+
     @app.get("/api/session")
-    def session():
+    def session(request: Request):
         ping = call("ping")
-        return {"csrf": csrf, "veracrypt": ping.get("veracrypt"), "test_mode": ping.get("test_mode")}
+        return {"csrf": current_session(request)[0], "veracrypt": ping.get("veracrypt"),
+                "test_mode": ping.get("test_mode")}
 
     @app.get("/api/drives")
     def drives():
