@@ -22,6 +22,7 @@ from evactis_engine.secret import Secret
 from evactis_engine.veracrypt import KDF_ARGON2ID, KDF_PBKDF2_SHA512, VeraCrypt, VeraCryptError
 
 from .protocol import ProtocolError
+from .udevhold import UdevHold
 
 log = logging.getLogger("evactis.helper")
 
@@ -34,7 +35,7 @@ class Config(object):
     def __init__(self, state_dir="/var/lib/evactis", media_root="/media/evactis",
                  staging_mount_root="/media/evactis-staging", mount_base="/run/evactis/ops",
                  owner=None, allow_loop=False, veracrypt="veracrypt", disk_factory=None,
-                 extra_staging_roots=()):
+                 extra_staging_roots=(), udev_hold_dir=None):
         self.state_dir = state_dir
         self.header_store = os.path.join(state_dir, "headers")
         self.journal_dir = os.path.join(state_dir, "journal")
@@ -42,7 +43,8 @@ class Config(object):
         self.media_root = media_root
         self.staging_mount_root = staging_mount_root
         self.mount_base = mount_base
-        self.owner = owner                  # (uid, gid) of the kiosk user, for unlocked drives
+        self.owner = owner                  # (uid, gid) of the desktop/kiosk user, for unlocked drives
+        self.udev_hold_dir = udev_hold_dir  # /run/udev/rules.d in production; None = no holds
         self.allow_loop = allow_loop        # TEST ONLY
         self.veracrypt = veracrypt
         self.disk_factory = disk_factory or (lambda path: BlockDisk(path, allow_loop=allow_loop))
@@ -86,6 +88,9 @@ class HelperService(object):
         for d in (config.state_dir, config.header_store, config.journal_dir, config.local_staging):
             if not os.path.isdir(d):
                 os.makedirs(d, 0o700)
+        self.udev = UdevHold(config.udev_hold_dir)
+        self.udev.release_all()
+        self.staging_holds = {}             # staging drive path -> held kname
 
     # ---------------------------------------------------------------- events
 
@@ -137,7 +142,9 @@ class HelperService(object):
         return {"op_id": op.id}
 
     def _run(self, op, fn):
+        held = None
         try:
+            held = self.udev.hold(op.path) if op.kind not in ("lock", "eject") else None
             result = fn(op)
             with self.lock:
                 if op.state == "running":
@@ -150,6 +157,10 @@ class HelperService(object):
                             "recovery": getattr(e, "recovery", "")}
             log.warning("op %s %s failed: %s", op.id, op.kind, e)
         finally:
+            try:
+                self.udev.release(held)
+            except Exception as e:      # noqa: BLE001 - never mask the operation's own result
+                log.warning("could not release udev hold for %s: %s", op.path, e)
             with self.lock:
                 if op.state in FINAL:
                     op.finished = time.time()
@@ -163,6 +174,13 @@ class HelperService(object):
         if identity is not None and not devices.same_identity(identity, disk.identity()):
             raise devices.GuardError("drive identity does not match what was confirmed; re-select the drive")
         return disk
+
+    def _media_root(self):
+        """The owner must be able to walk to its mount; the mount itself is umask=077."""
+        root = self.cfg.media_root
+        os.makedirs(root, 0o755, exist_ok=True)
+        os.chmod(root, 0o755)
+        return root
 
     def _owned(self, secret):
         """Copy a Secret for use in a background operation (the dispatcher wipes the original)."""
@@ -262,7 +280,7 @@ class HelperService(object):
                 op.stage = "deriving_key"
                 target = disk.volume_target()
                 dev = self.vc.open(target, pw, readonly=readonly)
-                mp = os.path.join(self.cfg.media_root, os.path.basename(path))
+                mp = os.path.join(self._media_root(), os.path.basename(path))
                 op.stage = "mounting"
                 try:
                     fs.mount(dev, mp, readonly=readonly, owner=self.cfg.owner)
@@ -389,7 +407,13 @@ class HelperService(object):
             raise ProtocolError("refused", "this drive has no ordinary filesystem; it cannot be used for staging")
         part = candidates[0]
         mp = os.path.join(self.cfg.staging_mount_root, disk.kname)
-        fs.mount_plain(part.path, mp, part.fstype)
+        held = self.udev.hold(path)
+        try:
+            fs.mount_plain(part.path, mp, part.fstype)
+        except Exception:
+            self.udev.release(held)
+            raise
+        self.staging_holds[path] = held
         work = os.path.join(mp, "evactis-staging")
         if not os.path.isdir(work):
             os.mkdir(work, 0o700)
@@ -403,6 +427,7 @@ class HelperService(object):
         if any(o.kind == "decrypt" and o.state not in FINAL for o in self.ops.values()):
             raise ProtocolError("refused", "a decryption may still need this staging drive")
         fs.unmount(mp)
+        self.udev.release(self.staging_holds.pop(path, None))
         self.emit("staging_unmounted", path=path)
         return {"unmounted": True}
 

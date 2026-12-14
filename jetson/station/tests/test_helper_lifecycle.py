@@ -9,6 +9,7 @@ import logging
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 
 import pytest
@@ -197,3 +198,48 @@ def test_staging_drive_mount_and_unmount(svc, tmp_path):
         subprocess.call(["umount", "-l", os.path.join(svc.cfg.staging_mount_root, os.path.basename(dev))],
                         stderr=subprocess.DEVNULL)
         subprocess.call(["losetup", "-d", dev])
+
+
+def test_unlocked_drive_belongs_to_desktop_user_only(loopdev, tmp_path, monkeypatch):
+    """Program mode: the desktop user can use its unlocked drive; other accounts cannot,
+    and the desktop automounter is held off the drive while operations run."""
+    from evactis_station.helper import udevhold
+    monkeypatch.setattr(udevhold, "_udevadm", lambda *a: None)
+    owner, stranger = 65534, 65533
+    pub = tempfile.mkdtemp(prefix="evactis-owner-test.", dir="/tmp")    # world-traversable parent
+    os.chmod(pub, 0o755)
+    rules = str(tmp_path / "rules.d")
+    held_during = []
+    real_hold = udevhold.UdevHold.hold
+
+    def spy(self, path):
+        k = real_hold(self, path)
+        held_during.append(sorted(os.listdir(rules)))
+        return k
+    monkeypatch.setattr(udevhold.UdevHold, "hold", spy)
+    cfg = Config(state_dir=str(tmp_path / "state"), media_root=os.path.join(pub, "media"),
+                 staging_mount_root=str(tmp_path / "staging-mounts"), mount_base=str(tmp_path / "ops"),
+                 owner=(owner, owner), allow_loop=True, disk_factory=lambda p: LoopDisk(p),
+                 udev_hold_dir=rules)
+    s = HelperService(cfg)
+    try:
+        d = drive(s, loopdev)
+        ident = {k: d[k] for k in ("vendor", "model", "serial", "size_bytes", "transport")}
+        ok(s, "encrypt", path=loopdev, identity=ident, password=PW, layout="A")
+        kname = os.path.basename(loopdev)
+        assert held_during[0] == ["90-evactis-hold-%s.rules" % kname]
+        assert os.listdir(rules) == []                              # released afterwards
+        mp = ok(s, "unlock", path=loopdev, password=PW)["result"]["mountpoint"]
+
+        def as_user(uid, script):
+            return subprocess.call(["setpriv", "--reuid", str(uid), "--regid", str(uid), "--clear-groups",
+                                    "sh", "-c", script, "sh", mp],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        assert as_user(owner, 'echo mine > "$1/owned.txt" && cat "$1/owned.txt" && ls "$1"') == 0
+        assert as_user(stranger, 'ls "$1"') != 0
+        assert as_user(stranger, 'cat "$1/owned.txt"') != 0
+        s.handle("lock", {"path": loopdev})
+    finally:
+        for info in list(s.unlocked.values()):
+            subprocess.call(["umount", "-l", info["mountpoint"]])
+        shutil.rmtree(pub, ignore_errors=True)

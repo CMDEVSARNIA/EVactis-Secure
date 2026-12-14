@@ -83,15 +83,22 @@
   <li>Get the Evactis Secure software from your administrator or repository and change into its folder:
 <pre><code>git clone &lt;your Evactis Secure repository&gt; evactis-secure
 cd evactis-secure</code></pre></li>
-  <li>Run the installer:
+  <li>Run the installer from your own account:
 <pre><code>sudo deployment/install.sh</code></pre>
-  It installs the system packages, builds VeraCrypt from its signature-checked source (15 to 30 minutes on a Jetson Nano), creates the Evactis accounts and services, and stops the desktop from opening USB drives on its own. It is safe to run again.</li>
-  <li>Make the Station open its screen automatically. Edit <code>/etc/gdm3/custom.conf</code> and set:
-<pre><code>[daemon]
-AutomaticLoginEnable=true
-AutomaticLogin=evactis-kiosk</code></pre></li>
-  <li>Restart the Jetson. The Evactis Station screen opens full-screen and shows <strong>Ready</strong> in the top right corner.</li>
+  It installs the system packages, builds VeraCrypt from its signature-checked source (15 to 30 minutes on a Jetson Nano), creates the Evactis services and adds <strong>EVACTIS Secure Station</strong> to the applications menu. It allows your account to use the Station, and stops the desktop from opening USB drives on its own. It is safe to run again.</li>
+  <li>Sign out and back in once.</li>
+  <li>Open <strong>EVACTIS Secure Station</strong> from the applications menu. It opens in its own window and shows <strong>Ready</strong> in the top right corner. You can keep using the Jetson for other work while it is open.</li>
 </ol>
+
+<div class="callout">
+  <p class="title">Other accounts, and a dedicated station</p>
+  <p>Only accounts in the <code>evactis-users</code> group can open the Station. To add one: <code>sudo usermod -aG evactis-users NAME</code>. If the Jetson will do nothing but encrypt drives, install kiosk mode instead: <code>sudo deployment/install.sh --mode kiosk</code>. Then set <code>AutomaticLoginEnable=true</code> and <code>AutomaticLogin=evactis-kiosk</code> under <code>[daemon]</code> in <code>/etc/gdm3/custom.conf</code>, and the Station fills the screen from power-on.</p>
+</div>
+
+<div class="callout">
+  <p class="title">Opening drives on the desktop</p>
+  <p>The desktop no longer opens USB drives by itself. To use an ordinary drive for other work, click it in the file manager. Before the Station can work on that drive, unmount it there again. Drives you unlock in the Station appear in the file manager under <code>/media/evactis</code>, and only your account can open them.</p>
+</div>
 
 <figure>
   <img src="img/station-drive.png" alt="Evactis Station screen with two connected drives">
@@ -104,7 +111,7 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
 
 <h3>Lock the Station down</h3>
 <ol class="steps">
-  <li>Disconnect the network cable and turn off Wi-Fi. The Station does not need a network after installation.</li>
+  <li>For a dedicated station, disconnect the network cable and turn off Wi-Fi: the Station does not need a network after installation. If the Jetson is shared with other work, keep it on a trusted network only, and keep its software up to date.</li>
   <li>Turn off remote login:
 <pre><code>sudo systemctl disable --now ssh</code></pre></li>
   <li>If the installer warned about a <strong>swap file</strong>, remove it (the built-in compressed RAM swap is fine). A swap file could write passwords to the memory card.</li>

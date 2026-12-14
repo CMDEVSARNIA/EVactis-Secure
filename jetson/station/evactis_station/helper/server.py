@@ -84,7 +84,12 @@ def main(argv=None):
     p.add_argument("--socket", default="/run/evactis/helper.sock")
     p.add_argument("--group", default="evactis")
     p.add_argument("--api-user", default="evactis-api")
-    p.add_argument("--kiosk-user", default="evactis-kiosk")
+    # The desktop account whose unlocked drives these are. The installer writes
+    # EVACTIS_OWNER_USER to /etc/evactis/station.env (read by the unit).
+    p.add_argument("--owner-user", "--kiosk-user", dest="owner_user",
+                   default=os.environ.get("EVACTIS_OWNER_USER") or "evactis-kiosk")
+    p.add_argument("--udev-hold-dir", default=os.environ.get("EVACTIS_UDEV_HOLD_DIR", "/run/udev/rules.d"),
+                   help="runtime udev rules that keep the desktop away from drives in use ('' disables)")
     p.add_argument("--state-dir", default="/var/lib/evactis")
     p.add_argument("--allow-loop", action="store_true", help=argparse.SUPPRESS)
     args = p.parse_args(argv)
@@ -100,11 +105,14 @@ def main(argv=None):
         log.warning("API user %s does not exist; only root can connect", args.api_user)
     owner = None
     try:
-        k = pwd.getpwnam(args.kiosk_user)
+        k = pwd.getpwnam(args.owner_user)
+        if k.pw_uid == 0:
+            raise KeyError(args.owner_user)
         owner = (k.pw_uid, k.pw_gid)
     except KeyError:
-        log.warning("kiosk user %s does not exist; unlocked drives are root-only", args.kiosk_user)
-    service = HelperService(Config(state_dir=args.state_dir, owner=owner, allow_loop=args.allow_loop))
+        log.warning("owner user %s does not exist or is root; unlocked drives are root-only", args.owner_user)
+    service = HelperService(Config(state_dir=args.state_dir, owner=owner, allow_loop=args.allow_loop,
+                                   udev_hold_dir=args.udev_hold_dir or None))
     try:
         grp.getgrnam(args.group)
         group = args.group

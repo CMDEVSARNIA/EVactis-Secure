@@ -1,5 +1,5 @@
 [Desktop Entry]
 Type=Application
-Name=Evactis Station
-Exec=/opt/evactis/deployment/kiosk/evactis-kiosk.sh
+Name=EVACTIS Secure Station (kiosk)
+Exec=/usr/local/bin/evactis-station --kiosk
 X-GNOME-Autostart-enabled=true

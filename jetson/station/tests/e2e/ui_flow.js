@@ -35,7 +35,8 @@ const LONG = 15 * 60 * 1000;
   await stranger.close();
 
   step("dashboard");
-  await page.goto("http://127.0.0.1:8730/#launch=" + process.env.LAUNCH);
+  await page.goto(process.env.OPEN_URL);           // the launcher's one-shot redirect page
+  await page.waitForURL(/^http:\/\/127\.0\.0\.1:8730\//);
   await page.waitForFunction(() => location.hash === "");
   const plate = page.locator(".plate", { hasText: "no serial" }).first();
   await plate.waitFor({ timeout: 30000 });

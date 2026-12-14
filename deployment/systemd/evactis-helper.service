@@ -6,6 +6,8 @@ Wants=systemd-udevd.service
 [Service]
 Type=simple
 Environment=PYTHONDONTWRITEBYTECODE=1
+# EVACTIS_OWNER_USER: the desktop (or kiosk) account that owns unlocked drives.
+EnvironmentFile=-/etc/evactis/station.env
 ExecStart=/opt/evactis/bin/evactis-helper
 Restart=on-failure
 RestartSec=2
@@ -20,7 +22,7 @@ NoNewPrivileges=yes
 LimitCORE=0
 # Deliberately NO ProtectSystem/PrivateTmp/ProtectHome: they create a private
 # mount namespace, and drives the helper mounts would be invisible to the
-# kiosk user. Capability set below must be re-validated on hardware (Phase 6).
+# desktop user. Capability set below must be re-validated on hardware (Phase 6).
 CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_CHOWN CAP_FOWNER CAP_MKNOD CAP_SYS_RAWIO
 SystemCallArchitectures=native
 

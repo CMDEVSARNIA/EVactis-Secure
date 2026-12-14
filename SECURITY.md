@@ -26,9 +26,9 @@ Status: **PROPOSED (Phase 1).** It will be revised in Phase 6.
 
 ## 3. Station hardening
 
-- Local kiosk access only (D7). API bound to loopback. No inbound network services required. SSH off in production images.
+- Local access only (D7): desktop program (default) or kiosk. API bound to loopback. No inbound network services required. SSH off in production images.
 - Privilege split: a sandboxed, unprivileged API, plus a small root helper with a fixed command set, peer-credential checks, no network and a capability limit (no mount-namespace sandboxing; see §3a).
-- Desktop auto-mount (udisks2/GNOME automount) disabled, so the OS never touches Evactis drives on its own.
+- Desktop auto-mount (udisks2/GNOME automount) disabled for USB drives. EVACTIS partitions and unlocked volumes are hidden from the desktop, and a drive the Station is working on is hidden completely for the duration (runtime udev rule). Otherwise the desktop could mount a half-restored partition a second time during decryption and corrupt it.
 - **If running on the original Jetson Nano (D1-a):** kernel 4.9 receives no security fixes. The appliance must stay offline and unexposed. Userspace patches come through Ubuntu Pro ESM until 2028.
 
 ## 3a. Local API and helper (Phase 4)
@@ -36,8 +36,9 @@ Status: **PROPOSED (Phase 1).** It will be revised in Phase 6.
 | Threat | Control |
 |---|---|
 | Network attacker | API bound to 127.0.0.1 only; `IPAddressAllow=localhost`; helper has no network (`PrivateNetwork=yes`) |
-| Malicious web page / DNS rebinding | Host header allow-list; Origin check; `X-Evactis-CSRF` token required on every state change; CSP `default-src 'self'`; `frame-ancestors 'none'` |
-| Other local users or processes | Helper socket 0660 root:evactis **and** SO_PEERCRED uid allow-list (root, evactis-api) |
+| Malicious web page / DNS rebinding | Host header allow-list; Origin check; session cookie `SameSite=Strict`, `HttpOnly`; per-session `X-Evactis-CSRF` token on every state change; CSP `default-src 'self'`; `frame-ancestors 'none'` |
+| Other local accounts (shared desktop) | Every `/api` call needs a session. Sessions come only from the per-start launch token in `/run/evactis-api/launch-token` (0640, group `evactis-users`). The launcher passes it through a one-shot page in the user's 0700 runtime directory, never on a command line (`/proc/*/cmdline` is world-readable). Unlocked drives are mounted `uid=<owner>,umask=077`. Tested: no-session 401, wrong token, forged cookie, cross-session CSRF, token not in browser arguments, another account cannot list or read an unlocked drive |
+| Other local users or processes reaching the helper | Helper socket 0660 root:evactis **and** SO_PEERCRED uid allow-list (root, evactis-api) |
 | Malformed or hostile requests | Strict schemas at both API (Pydantic, `extra=forbid`) and helper (own validators). Paths restricted to `/dev/sdX`, `/dev/disk/by-id/usb-*` |
 | Hostile USB descriptors (vendor/model strings) | UI inserts them only as text, never HTML |
 | Passwords echoed or logged | Validation errors return field names only. Helper and API logs carry no secrets (tested by scanning logs, operation records, events and history for the passwords and recovery key) |
@@ -45,9 +46,10 @@ Status: **PROPOSED (Phase 1).** It will be revised in Phase 6.
 | Recovery key exposure | Generated in the helper, held in memory only until the UI fetches it once, then wiped. Never stored |
 
 Known limitations:
-- The helper is **not** mount-namespace sandboxed (`ProtectSystem` etc.). Doing so would hide unlocked drives from the kiosk user. Its capability set must be re-validated on hardware (Phase 6).
+- The helper is **not** mount-namespace sandboxed (`ProtectSystem` etc.). Doing so would hide unlocked drives from the desktop user. Its capability set must be re-validated on hardware (Phase 6).
 - Python cannot guarantee that every copy of a password is wiped from memory (str objects, HTTP buffers). Lifetimes are kept short and no copies are persisted.
-- Anyone with physical access to the kiosk can use it. There is no Station login yet; a station PIN could be added if required.
+- Anyone with physical access to a signed-in desktop of an `evactis-users` account can use the Station, as can any program running as that account (it can read the launch token, and the unlocked drive's files). Treat the Station account like the drives: lock the screen, and do not run untrusted software under it. In kiosk mode, anyone at the screen can use it. A Station PIN could be added if required.
+- In desktop mode the rest of the Jetson (other programs, browser, network use) shares the machine with the Station. That widens what can attack it locally compared with the kiosk. Choose kiosk mode for a dedicated, offline station.
 
 ## 4. Destructive-operation safeguards
 

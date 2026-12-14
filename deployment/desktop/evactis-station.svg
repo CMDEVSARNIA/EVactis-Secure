@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="EVACTIS Secure Station">
+<rect width="128" height="128" rx="24" fill="#0A2F5B"/>
+<rect x="0" y="114" width="128" height="14" fill="#71B143"/>
+<rect x="0" y="104" width="128" height="10" fill="#0A2F5B"/>
+<g transform="translate(26 18) scale(0.76)">
+<path fill="#FFFFFF" d="M0,0h27v100h-27ZM0,0h72v26h-72ZM0,74h72v26h-72Z"/>
+<path fill="#71B143" d="M37,58.5L63,58.5L63,69.5L97,50L63,30.5L63,41.5L37,41.5Z"/>
+</g>
+</svg>

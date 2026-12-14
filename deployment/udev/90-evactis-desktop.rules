@@ -1,0 +1,22 @@
+# EVACTIS Secure Station, desktop (program) mode.
+#
+# The desktop still sees ordinary USB drives, but never mounts them by itself:
+# the user opens one from the file manager with a click. A drive the desktop
+# has mounted is "in use", and the Station will not touch it until it is
+# unmounted there.
+SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{UDISKS_AUTO}="0"
+
+# Hide what the desktop must never offer to mount or format:
+#  - EVACTIS/VeraCrypt partitions (MBR type 0xDA, Layout B)
+SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_PART_ENTRY_TYPE}=="0xda", ENV{UDISKS_IGNORE}="1"
+#  - whole USB drives with no partition table and no filesystem: either blank,
+#    or a Layout A encrypted drive, which looks like random data. "Format..."
+#    in a disk utility would destroy it.
+SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="disk", ENV{ID_PART_TABLE_TYPE}=="", ENV{ID_FS_TYPE}=="", ENV{UDISKS_IGNORE}="1"
+#  - unlocked volumes: kernel (dm-crypt) and FUSE mappings. The Station mounts
+#    these itself, for the desktop user, under /media/evactis.
+SUBSYSTEM=="block", KERNEL=="dm-*", ENV{DM_NAME}=="veracrypt*", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", KERNEL=="loop*", ATTR{loop/backing_file}=="/tmp/.veracrypt_aux_mnt*", ENV{UDISKS_IGNORE}="1"
+
+# While the Station works on a drive, evactis-helper adds a temporary rule in
+# /run/udev/rules.d/90-evactis-hold-<drive>.rules that hides it completely.

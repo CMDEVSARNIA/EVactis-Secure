@@ -2,22 +2,36 @@
 # =============================================================================
 # EVACTIS STATION installer (Jetson Nano / Ubuntu 18.04; also newer Ubuntu)
 #
-#   sudo deployment/install.sh [--skip-apt] [--skip-veracrypt] [--no-enable] [--no-browser]
+#   sudo deployment/install.sh [--mode desktop|kiosk] [--user NAME]
+#                              [--skip-apt] [--skip-veracrypt] [--no-enable] [--no-browser]
+#
+#   --mode desktop  (default) EVACTIS Secure Station is a program in the
+#                   applications menu; the Jetson stays a normal desktop.
+#                   --user is the account allowed to use it (default: the
+#                   account that ran sudo). Add more later with:
+#                   sudo usermod -aG evactis-users NAME
+#   --mode kiosk    a dedicated evactis-kiosk account shows only the Station,
+#                   full screen; the desktop never sees USB drives.
 #
 # Installs to /opt/evactis, creates service users, the API virtualenv
-# (Python 3.8), systemd units and the udev no-automount rule. Idempotent.
-# It never touches any USB drive.
+# (Python 3.8), systemd units, udev rules and the launcher. Idempotent; run it
+# again to switch mode. It never touches any USB drive.
 # =============================================================================
 set -euo pipefail
 
-SKIP_APT=0; SKIP_VC=0; ENABLE=1; BROWSER=1
-for a in "$@"; do
+SKIP_APT=0; SKIP_VC=0; ENABLE=1; BROWSER=1; MODE=desktop; DESK_USER="${SUDO_USER:-}"
+while [ $# -gt 0 ]; do
+  a="$1"; shift
   case "$a" in
+    --mode) MODE="${1:-}"; shift || true ;;
+    --mode=*) MODE="${a#--mode=}" ;;
+    --user) DESK_USER="${1:-}"; shift || true ;;
+    --user=*) DESK_USER="${a#--user=}" ;;
     --skip-apt) SKIP_APT=1 ;;
     --skip-veracrypt) SKIP_VC=1 ;;
     --no-enable) ENABLE=0 ;;
     --no-browser) BROWSER=0 ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -30,6 +44,13 @@ log() { printf '[evactis-install] %s\n' "$*"; }
 die() { printf '[evactis-install] ERROR: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root"
+case "$MODE" in
+  desktop)
+    [ -n "$DESK_USER" ] && [ "$DESK_USER" != root ] || die "desktop mode: name the desktop account with --user NAME (not root)"
+    id "$DESK_USER" >/dev/null 2>&1 || die "desktop mode: account '$DESK_USER' does not exist" ;;
+  kiosk) DESK_USER=evactis-kiosk ;;
+  *) die "--mode must be desktop or kiosk" ;;
+esac
 . /etc/os-release
 log "target: ${PRETTY_NAME}, $(uname -m)"
 
@@ -50,6 +71,7 @@ if [ "$SKIP_APT" -eq 0 ]; then
   if apt-cache show exfat-utils >/dev/null 2>&1; then PKGS="$PKGS exfat-fuse exfat-utils"; else PKGS="$PKGS exfatprogs exfat-fuse"; fi
   if apt-cache show libwxbase3.0-0v5 >/dev/null 2>&1; then PKGS="$PKGS libwxbase3.0-0v5"; else PKGS="$PKGS libwxbase3.2-1t64"; fi
   apt-cache show fdisk >/dev/null 2>&1 && PKGS="$PKGS fdisk"
+  apt-cache show zenity >/dev/null 2>&1 && PKGS="$PKGS zenity"
   if [ "$BROWSER" -eq 1 ] && apt-cache show chromium-browser >/dev/null 2>&1; then PKGS="$PKGS chromium-browser"; fi
   log "installing packages"
   # shellcheck disable=SC2086
@@ -68,23 +90,28 @@ fi
 
 # --- 3. users ---------------------------------------------------------------
 getent group evactis >/dev/null || groupadd --system evactis
-id evactis-api >/dev/null 2>&1 || useradd --system --gid evactis --home-dir /nonexistent \
+getent group evactis-users >/dev/null || groupadd --system evactis-users
+id evactis-api >/dev/null 2>&1 || useradd --system --gid evactis-users --groups evactis --home-dir /nonexistent \
   --no-create-home --shell /usr/sbin/nologin evactis-api
-id evactis-kiosk >/dev/null 2>&1 || useradd --create-home --shell /bin/bash evactis-kiosk
-log "users: evactis-api (API service), evactis-kiosk (display session)"
+usermod -g evactis-users -G evactis evactis-api       # upgrade from an older install
+if [ "$MODE" = kiosk ]; then
+  id evactis-kiosk >/dev/null 2>&1 || useradd --create-home --shell /bin/bash evactis-kiosk
+fi
+usermod -aG evactis-users "$DESK_USER"
+log "users: evactis-api (API service); $DESK_USER may use the Station (group evactis-users)"
 
 # --- 4. code ----------------------------------------------------------------
 install -d -m 0755 "$PREFIX" "$PREFIX/engine" "$PREFIX/station" "$PREFIX/deployment" "$PREFIX/bin"
 rm -rf "$PREFIX/engine/evactis_engine" "$PREFIX/station/evactis_station" "$PREFIX/deployment/kiosk"
 cp -r "$SRC/jetson/engine/evactis_engine" "$PREFIX/engine/"
 cp -r "$SRC/jetson/station/evactis_station" "$PREFIX/station/"
-cp -r "$SRC/deployment/kiosk" "$PREFIX/deployment/"
+install -d -m 0755 "$PREFIX/share"
+cp "$SRC/deployment/desktop/evactis-station.svg" "$PREFIX/share/"
 cp "$SRC/jetson/station/requirements-api.txt" "$PREFIX/"
 find "$PREFIX" -name __pycache__ -prune -exec rm -rf {} +
 chown -R root:root "$PREFIX"
 find "$PREFIX" -type d -exec chmod 0755 {} +
 find "$PREFIX" -type f -exec chmod 0644 {} +
-chmod 0755 "$PREFIX/deployment/kiosk/evactis-kiosk.sh"
 install -m 0755 -o root -g root "$SRC/deployment/bin/evactis-helper" "$SRC/deployment/bin/evactis-api" "$PREFIX/bin/"
 
 # --- 5. API virtualenv (Python >= 3.8; 18.04's python3.8 venv cannot bootstrap pip) --
@@ -106,19 +133,29 @@ fi
 "$PREFIX/bin/evactis-api" --help >/dev/null || die "evactis-api failed to start (import error?)"
 
 # --- 7. system integration ---------------------------------------------------
-install -d -m 0755 /etc/udev/rules.d /etc/systemd/system
+install -d -m 0755 /etc/udev/rules.d /etc/systemd/system /etc/evactis /usr/local/bin /usr/share/applications
 install -m 0644 "$SRC/deployment/systemd/evactis-helper.service" /etc/systemd/system/
 install -m 0644 "$SRC/deployment/systemd/evactis-api.service" /etc/systemd/system/
-install -m 0644 "$SRC/deployment/udev/99-evactis-no-automount.rules" /etc/udev/rules.d/
-install -d -m 0700 -o evactis-kiosk -g evactis-kiosk /home/evactis-kiosk/.config /home/evactis-kiosk/.config/autostart
-install -m 0644 -o evactis-kiosk -g evactis-kiosk "$SRC/deployment/kiosk/evactis-kiosk.desktop" \
-  /home/evactis-kiosk/.config/autostart/
+printf '# Written by the EVACTIS installer (mode: %s)\nEVACTIS_OWNER_USER=%s\n' "$MODE" "$DESK_USER" > /etc/evactis/station.env
+chmod 0644 /etc/evactis/station.env
+install -m 0755 "$SRC/deployment/desktop/evactis-station.sh" /usr/local/bin/evactis-station
+install -m 0644 "$SRC/deployment/desktop/evactis-station.desktop" /usr/share/applications/
+install -m 0644 "$SRC/deployment/udev/90-evactis-desktop.rules" /etc/udev/rules.d/
+KIOSK_AUTOSTART=/home/evactis-kiosk/.config/autostart/evactis-kiosk.desktop
+if [ "$MODE" = kiosk ]; then
+  install -m 0644 "$SRC/deployment/udev/99-evactis-no-automount.rules" /etc/udev/rules.d/
+  install -d -m 0700 -o evactis-kiosk -g evactis-kiosk /home/evactis-kiosk/.config /home/evactis-kiosk/.config/autostart
+  install -m 0644 -o evactis-kiosk -g evactis-kiosk "$SRC/deployment/kiosk/evactis-kiosk.desktop" "$KIOSK_AUTOSTART"
+else
+  rm -f /etc/udev/rules.d/99-evactis-no-automount.rules "$KIOSK_AUTOSTART"
+fi
 install -d -m 0755 /media/evactis /media/evactis-staging
 
 if [ "$ENABLE" -eq 1 ]; then
   udevadm control --reload-rules || true
   systemctl daemon-reload
-  systemctl enable --now evactis-helper.service evactis-api.service
+  systemctl enable evactis-helper.service evactis-api.service
+  systemctl restart evactis-helper.service evactis-api.service   # pick up new code, groups and owner
   log "services enabled and started"
 else
   log "--no-enable: services installed but not started"
@@ -128,5 +165,10 @@ fi
 if swapon --show=NAME,TYPE --noheadings 2>/dev/null | grep -qv zram; then
   log "WARNING: disk-backed swap is active. Passwords could reach disk; disable swap files (zram is fine)."
 fi
-log "Kiosk: configure the display manager to auto-login 'evactis-kiosk' (see docs/installation.md)."
+if [ "$MODE" = kiosk ]; then
+  log "Kiosk: configure the display manager to auto-login 'evactis-kiosk' (see docs/installation.md)."
+else
+  log "Desktop: $DESK_USER must sign out and back in once (new group), then open"
+  log "         'EVACTIS Secure Station' from the applications menu."
+fi
 log "done"

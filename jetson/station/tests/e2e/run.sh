@@ -28,6 +28,17 @@ APID=$!
 for _ in $(seq 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8730/api/session)" = 401 ] && break; sleep 0.5; done
 [ "$(stat -c %a "$WORK/api/launch-token")" = 640 ] || { echo "launch token file is not 0640" >&2; exit 1; }
 LAUNCH="$(cat "$WORK/api/launch-token")"
+# Run the real launcher with a recorder in place of Chromium. The token must
+# never be on the browser's command line (readable by every local account).
+install -d -m 0700 "$WORK/xdg"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s/browser-args"\n' "$WORK" > "$WORK/fake-browser"
+chmod 0755 "$WORK/fake-browser"
+EVACTIS_TOKEN_FILE="$WORK/api/launch-token" EVACTIS_BROWSER="$WORK/fake-browser" XDG_RUNTIME_DIR="$WORK/xdg" \
+  "$STATION/../../deployment/desktop/evactis-station.sh"
+if grep -qF "$LAUNCH" "$WORK/browser-args"; then echo "launch token leaked onto the browser command line" >&2; exit 1; fi
+OPEN_URL="$(sed -n 's/^--app=//p' "$WORK/browser-args")"
+case "$OPEN_URL" in "file://$WORK/xdg/evactis-station/open."*.html) ;; *) echo "unexpected launcher URL: $OPEN_URL" >&2; exit 1;; esac
+[ "$(stat -c %a "$WORK/xdg/evactis-station")" = 700 ] || { echo "launcher dir is not private" >&2; exit 1; }
 LOOP="$(grep -m1 '^LOOP=' "$WORK/helper.log" | cut -d= -f2)"
-NODE_PATH="$(npm root -g 2>/dev/null)" SHOTS="$SHOTS" LOOP="$LOOP" WORK="$WORK" LAUNCH="$LAUNCH" node "$HERE/ui_flow.js"
+NODE_PATH="$(npm root -g 2>/dev/null)" SHOTS="$SHOTS" LOOP="$LOOP" WORK="$WORK" OPEN_URL="$OPEN_URL" node "$HERE/ui_flow.js"
 echo "screenshots: $SHOTS"

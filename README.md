@@ -16,7 +16,7 @@ Decisions D1–D8 are approved ([docs/decisions.md](docs/decisions.md)).
 |---|---|---|
 | Drive engine: encryption, unlock, recovery key, permanent decryption | `jetson/engine/` | Tested on disk images; emulated Jetson OS for key paths |
 | Station helper (root, the only process that touches drives) | `jetson/station/evactis_station/helper/` | Tested: protocol, access control, full drive lifecycle |
-| Station API (loopback only) and kiosk UI | `jetson/station/evactis_station/{api,web}/` | Tested: security boundary, browser end-to-end |
+| Station API (loopback only) and UI (desktop program or kiosk) | `jetson/station/evactis_station/{api,web}/` | Tested: security boundary, browser end-to-end |
 | Installer and services | `deployment/` | Tested in emulated Ubuntu 18.04 arm64 (no systemd) |
 | Windows Unlocker | `windows/` | Built; 31 unit tests incl. driver-layout golden test; **not yet run on Windows** ([docs/phase5-windows.md](docs/phase5-windows.md)) |
 

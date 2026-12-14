@@ -9,7 +9,7 @@ Status: **Approved (D1–D8). Phase 4 implemented** in `jetson/engine` (drive en
 ```
 ┌────────────────────────── Evactis Station (Jetson) ───────────────────────────┐
 │                                                                               │
-│  Kiosk browser ──HTTP(127.0.0.1)──► evactis-api (FastAPI, user "evactis")    │
+│  Station window ─HTTP(127.0.0.1)──► evactis-api (FastAPI, user "evactis")    │
 │  (local display)                     │  input validation, sessions, SQLite   │
 │                                      │  metadata, audit log, progress        │
 │                                      ▼                                        │
@@ -79,7 +79,7 @@ A device is eligible only if **all** of these hold:
 - SQLite (WAL mode) holds non-sensitive metadata only: device registry, operation history, audit log.
 
 ### 4.4 Frontend
-Static HTML/CSS/JS served by the API, run in a Chromium kiosk. Sections: Dashboard, Drives, Encrypt, Unlock, Decrypt, Security, History.
+Static HTML/CSS/JS served by the API, shown by the `evactis-station` launcher in its own Chromium window (desktop mode) or full screen (kiosk mode). Sections: Dashboard, Drives, Encrypt, Unlock, Decrypt, Security, History.
 
 ## 5. Operation engines
 
@@ -126,8 +126,8 @@ deployment/      systemd units, installer scripts                               
 |---|---|---|---|---|
 | Drive engine | `jetson/engine/evactis_engine` | (library) | 3.6+ | VeraCrypt wrapper, device guard, layouts, recovery (D8), permanent decryption |
 | evactis-helper | `jetson/station/evactis_station/helper` | root, `PrivateNetwork=yes` | system 3.6 | Unix socket `/run/evactis/helper.sock` (0660 root:evactis) + SO_PEERCRED allow-list. Fixed command set with per-field schemas. One running operation at a time. Drive monitor every 2 s with unexpected-removal cleanup |
-| evactis-api | `jetson/station/evactis_station/api` | `evactis-api`, fully sandboxed | 3.8 venv | FastAPI on 127.0.0.1:8730. Host, Origin and CSRF checks. Validation errors never echo input. SQLite history (no secrets) |
-| Kiosk UI | `jetson/station/evactis_station/web` | browser as `evactis-kiosk` | — | Vanilla JS. CSP `default-src 'self'`. Drive strings only via `textContent` |
+| evactis-api | `jetson/station/evactis_station/api` | `evactis-api`, fully sandboxed | 3.8 venv | FastAPI on 127.0.0.1:8730. Host check, launch-token sessions, Origin and per-session CSRF checks. Validation errors never echo input. SQLite history (no secrets) |
+| Station UI | `jetson/station/evactis_station/web` | Chromium window of a member of `evactis-users` (desktop user, or `evactis-kiosk`) | — | Signs in with the launch token from the `evactis-station` launcher; HttpOnly session cookie. Vanilla JS. CSP `default-src 'self'`. Drive strings only via `textContent` |
 
 Operation flow: UI → `POST /api/...` → API validates (password policy, identity) → helper validates again → background operation → UI polls `/api/ops/{id}` → the result. For encryption, the recovery key is released **once** via `POST /api/ops/{id}/recovery-key`.
 

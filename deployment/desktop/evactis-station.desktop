@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=EVACTIS Secure Station
+GenericName=USB drive encryption
+Comment=Encrypt, unlock, lock and decrypt USB drives
+Exec=/usr/local/bin/evactis-station
+Icon=/opt/evactis/share/evactis-station.svg
+Terminal=false
+Categories=Utility;Security;System;
+Keywords=USB;encrypt;VeraCrypt;drive;
+StartupNotify=true
+StartupWMClass=evactis-station

@@ -1,18 +1,23 @@
 [Unit]
-Description=Evactis Secure local API and kiosk UI (unprivileged, loopback only)
+Description=Evactis Secure local API and Station UI (unprivileged, loopback only)
 After=evactis-helper.service
 Requires=evactis-helper.service
 
 [Service]
 Type=simple
 User=evactis-api
-Group=evactis
+# Primary group evactis-users: the launch token it writes (0640) is readable by
+# that group only. Supplementary group evactis: access to the helper socket.
+Group=evactis-users
+SupplementaryGroups=evactis
 Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/opt/evactis/bin/evactis-api --port 8730 --db /var/lib/evactis-api/station.db
 Restart=on-failure
 RestartSec=2
 StateDirectory=evactis-api
 StateDirectoryMode=0700
+RuntimeDirectory=evactis-api
+RuntimeDirectoryMode=0750
 UMask=0077
 NoNewPrivileges=yes
 CapabilityBoundingSet=

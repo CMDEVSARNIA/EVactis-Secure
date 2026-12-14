@@ -86,6 +86,8 @@ Recommendation: (i) for pilot users, (ii) for the commercial product after legal
 
 ## D7 — How users reach the Station UI · **APPROVED 2026-12-14**: (a) local only. Kiosk browser on the Jetson's own display; API bound to 127.0.0.1; no network UI
 
+**Amended 2026-12-14 (user request: "run more as a program, so the Jetson can do other stuff"):** still local only, but the default is now **desktop mode**: the Station is a program in the applications menu on a normal desktop, and the kiosk becomes an install option. A shared desktop means other local accounts and processes exist, so the API now requires a session obtained with a launch token that only members of `evactis-users` can read (SECURITY.md §3a).
+
 | Option | Notes |
 |---|---|
 | **a. Local kiosk only** (HDMI display + keyboard/mouse or touchscreen; backend bound to 127.0.0.1) | Smallest attack surface. Passwords never cross a network. **Recommended**, essential if D1 = (a) |

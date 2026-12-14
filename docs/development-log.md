@@ -104,3 +104,17 @@ Phase 5 (Windows Unlocker):
 - Station kiosk: navy header with the logo and green sill, Poppins, and brand colours. A test keeps its copy of the brand files identical to `shared/brand`. Buttons stay navy because white text on the brand green is below AA contrast at kiosk sizes.
 - Windows Unlocker: brand brushes, Poppins embedded as resources, the logo as XAML paths generated from the same SVG, and an app/tray icon of the mark. Builds; not yet seen on Windows.
 - Setup guide: rebuilt in the brand, with new screenshots. Caught and fixed a CSS rule that stretched the logo inside the Windows illustration.
+
+## 2026-12-14 — Program mode: the Station as a desktop application (D7 amended)
+
+Request: "run more as a program, so the Jetson can do other stuff as well". Desktop mode is now the default and kiosk an install option (`install.sh --mode desktop|kiosk --user NAME`).
+
+A shared desktop means other local accounts and processes exist, and the old API trusted anything on loopback. Changes:
+- **Sign-in.** Each API start writes a random launch token to `/run/evactis-api/launch-token` (0640, group `evactis-users`). `POST /api/login` exchanges it for an HttpOnly, SameSite=Strict session cookie; CSRF tokens are now per session. All other `/api` calls return 401 without a session; the UI shows "This window is signed out".
+- **Launcher** `evactis-station` and an applications-menu entry, with a separate Chromium profile in its own window. Caught in design: passing the token in the URL argument would expose it to every local account through `/proc/*/cmdline`. The launcher instead writes a one-shot redirect page into the user's 0700 runtime directory. The E2E test runs the real launcher and fails if the token appears in the browser's arguments.
+- **Drive ownership.** Unlocked drives are mounted for `EVACTIS_OWNER_USER` (from `/etc/evactis/station.env`), umask 077. Latent bug found by the new test: the helper created `/media/evactis` at 0700, so the owner could not reach its own files. Only the installer's pre-created 0755 directory had hidden this. The helper now enforces 0755 itself; the test was confirmed to fail without the fix.
+- **Desktop isolation (udev).** USB drives are never automounted. EVACTIS partitions (0xDA), unrecognised whole drives (Layout A looks like random data) and VeraCrypt mappings are hidden from the desktop, so a disk utility never offers to format them. While an operation runs, the helper adds a runtime rule in `/run/udev/rules.d` hiding that drive completely, so the desktop cannot mount a half-restored exFAT partition a second time during decryption. Rules pass `udevadm verify` (systemd 255); needs re-checking on the Jetson's systemd 237.
+
+Tests: API 24 (no-session 401, wrong token, forged cookie, cross-session CSRF, cookie flags, token file 0640); udev hold 9; helper lifecycle 4 with the new owner-only access test (owner can write and read; another uid cannot list or read); browser E2E passes through the real launcher.
+
+Not verifiable here: a real GNOME/Unity session with udisks2 on the Jetson (automount behaviour, file manager showing `/media/evactis/*`), Chromium `--app` windows on JetPack, and whether its Chromium is a deb or a snap (a snap could not read the redirect page in `/run/user`).
