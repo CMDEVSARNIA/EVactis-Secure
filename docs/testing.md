@@ -39,7 +39,8 @@ They need root, FUSE, `losetup`, `sfdisk`, `mkfs.exfat` and VeraCrypt 1.26.31.
 | Date | Environment | Result |
 |---|---|---|
 | 2026-12-14 | x86_64 Ubuntu 24.04 container, Python 3.13, VeraCrypt 1.26.31 (official .deb), exfatprogs 1.2.2, FUSE (no dm-crypt) | **43 passed** (34 unit + 9 integration), 5 min 42 s |
-| 2026-12-14 | **Emulated Jetson userland**: qemu arm64 `ubuntu:18.04`, Python 3.6.9, VeraCrypt 1.26.31 built by `build-veracrypt.sh`, util-linux 2.31.1, exfat-utils 1.2.8, host kernel | 41 passed, **2 failed**: real bug (CLI crash on non-ASCII output under C locale, Python 3.6 only). Fixed. Rerun: _pending_ |
+| 2026-12-14 | **Emulated Jetson userland**: qemu arm64 `ubuntu:18.04`, Python 3.6.9, VeraCrypt 1.26.31 built by `build-veracrypt.sh`, util-linux 2.31.1, exfat-utils 1.2.8, host kernel | 41 passed, **2 failed**: real bug (CLI crash on non-ASCII output under C locale, Python 3.6 only). Fixed. **Rerun under C locale: 38/38 passed** (all unit tests, both CLI tests, decryption end-to-end for layouts A and B on exfat-utils 1.2.8), 26 min |
+| 2026-12-14 | x86_64 container (as row 1): **decryption suite** | End-to-end A + B: **2 passed** (4 min). Failure + power-loss suite: **17 passed, 1 skipped** (33 min). The skip was the RAM-staging test: a stacked `/dev/shm` mount defeated its skip check. Fixed in test and engine (`findmnt` last line = mount in effect); rerun below |
 | — | Real Jetson Nano (JetPack 4.6.x, kernel 4.9, dm-crypt) | not run: needs hardware ([runbook](phase2-runbook.md) step 3) |
 | — | Real USB drives on the Jetson | not run: runbook steps 5–7 |
 | — | Windows 10 / 11 interoperability | not run: `windows-test-images/README.md` or runbook step 8 |

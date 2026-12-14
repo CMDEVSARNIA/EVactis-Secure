@@ -63,7 +63,11 @@ def stop_at(state):
 def env(tmp_path):
     d = {k: str(tmp_path / k) for k in ("staging", "journal", "mnt", "check")}
     os.makedirs(d["staging"])
-    return d
+    yield d
+    # Test hygiene: tear down anything a failed or killed run left behind.
+    for name in os.listdir(str(tmp_path)):
+        if name.endswith(".img"):
+            power_loss_cleanup(str(tmp_path / name), d["mnt"])
 
 
 def make_encrypted_image(tmp_path, chosen_layout="A", sample=SAMPLE, dirs=SAMPLE_DIRS, mib=IMG_MIB):
@@ -236,7 +240,7 @@ def test_insufficient_staging_space_stops_before_any_change(tmp_path, env):
 def test_staging_in_ram_is_refused(tmp_path, env):
     shm = "/dev/shm"
     if not os.path.isdir(shm) or subprocess.check_output(
-            ["findmnt", "-n", "-o", "FSTYPE", "--target", shm]).decode().strip() != "tmpfs":
+            ["findmnt", "-n", "-o", "FSTYPE", "--target", shm]).decode().split()[-1:] != ["tmpfs"]:
         pytest.skip("no tmpfs available")
     image = make_encrypted_image(tmp_path)
     with pytest.raises(DecryptError, match="in RAM"):

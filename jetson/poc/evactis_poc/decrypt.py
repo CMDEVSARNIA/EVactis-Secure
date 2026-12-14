@@ -90,8 +90,9 @@ def _filesystem_of(path):
     p = subprocess.Popen(["findmnt", "-n", "-o", "FSTYPE,SOURCE", "--target", path],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, _ = p.communicate()
-    parts = out.decode("utf-8", "replace").split()
-    return (parts[0], parts[1]) if len(parts) >= 2 else ("", "")
+    # With stacked mounts findmnt lists several lines; the last is the one in effect.
+    lines = [l.split() for l in out.decode("utf-8", "replace").splitlines() if l.strip()]
+    return (lines[-1][0], lines[-1][1]) if lines and len(lines[-1]) >= 2 else ("", "")
 
 
 # ------------------------------------------------------------------ journal
