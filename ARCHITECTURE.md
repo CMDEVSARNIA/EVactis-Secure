@@ -129,6 +129,8 @@ deployment/      systemd units, installer scripts                               
 | evactis-api | `jetson/station/evactis_station/api` | `evactis-api`, fully sandboxed | 3.8 venv | FastAPI on 127.0.0.1:8730. Host check, launch-token sessions, Origin and per-session CSRF checks. Validation errors never echo input. SQLite history (no secrets) |
 | Station UI | `jetson/station/evactis_station/web` | Chromium window of a member of `evactis-users` (desktop user, or `evactis-kiosk`) | — | Signs in with the launch token from the `evactis-station` launcher; HttpOnly session cookie. Vanilla JS. CSP `default-src 'self'`. Drive strings only via `textContent` |
 
+Full endpoint and command list: [docs/api-reference.md](docs/api-reference.md).
+
 Operation flow: UI → `POST /api/...` → API validates (password policy, identity) → helper validates again → background operation → UI polls `/api/ops/{id}` → the result. For encryption, the recovery key is released **once** via `POST /api/ops/{id}/recovery-key`.
 
 Staging for decryption: the Station's own storage (`/var/lib/evactis/staging`), or a second plain USB drive mounted by the helper (`staging_mount`) at `/media/evactis-staging/<dev>/evactis-staging`. Nothing else is accepted.
