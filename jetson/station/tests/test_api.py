@@ -212,3 +212,39 @@ def test_unreachable_helper_is_503_not_500(tmp_path):
     assert c.post("/api/login", json={"token": LAUNCH}).status_code == 200
     r = c.get("/api/session")
     assert r.status_code == 503 and r.json()["detail"]["code"] == "helper_unavailable"
+
+
+def test_erase_requires_typed_confirmation(env):
+    c, helper, _ = env
+    r = c.post("/api/drives/erase", json={"path": "/dev/sdb", "identity": IDENT, "method": "crypto", "confirm": "yes"})
+    assert r.status_code == 400 and not any(cmd == "erase" for cmd, _ in helper.calls)
+    r = c.post("/api/drives/erase", json={"path": "/dev/sdb", "identity": IDENT, "method": "shred", "confirm": "ERASE"})
+    assert r.status_code == 422 and not any(cmd == "erase" for cmd, _ in helper.calls)
+
+
+def test_erase_passes_through_and_is_audited(env):
+    c, helper, _ = env
+    r = c.post("/api/drives/erase", json={"path": "/dev/sdb", "identity": IDENT, "method": "wipe", "confirm": "ERASE"})
+    assert r.status_code == 200 and r.json()["op_id"]
+    assert ("erase", {"path": "/dev/sdb", "identity": IDENT, "method": "wipe", "confirm": "ERASE"}) in helper.calls
+    assert any(h["action"] == "erase_wipe" for h in c.get("/api/history").json())
+
+
+def test_erase_needs_csrf(env):
+    c, helper, _ = env
+    del c.headers["X-Evactis-CSRF"]
+    r = c.post("/api/drives/erase", json={"path": "/dev/sdb", "identity": IDENT, "method": "crypto", "confirm": "ERASE"})
+    assert r.status_code == 403 and not any(cmd == "erase" for cmd, _ in helper.calls)
+
+
+def test_stop_wipe(env):
+    c, helper, _ = env
+    assert c.post("/api/ops/aaaaaaaaaaaaaaaa/cancel").status_code == 200
+    assert ("op_cancel", {"op_id": "aaaaaaaaaaaaaaaa"}) in helper.calls
+    assert c.post("/api/ops/not-an-op/cancel").status_code == 422
+
+
+def test_malformed_op_id_is_422_not_500(env):
+    c, _, _ = env
+    for method, url in (("get", "/api/ops/zzz"), ("post", "/api/ops/zzz/recovery-key"), ("post", "/api/ops/zzz/cancel")):
+        assert getattr(c, method)(url).status_code == 422

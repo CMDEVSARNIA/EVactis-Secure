@@ -72,6 +72,8 @@ const STAGE = {
   REFORMATTING: "Removing encryption from the drive", RESTORING: "Copying your files back",
   VERIFYING: "Checking every file on the decrypted drive", CLEANUP: "Destroying the staging copy",
   COMPLETE: "Done",
+  destroying_keys: "Destroying the encryption keys", wiping: "Overwriting every byte with zeros",
+  verifying_wipe: "Reading every byte back to check it",
 };
 const stageText = (s) => STAGE[s] || (s && s.startsWith("restoring:") ? "Restoring access with the recovery key" : s);
 
@@ -167,12 +169,16 @@ function renderPanel(d) {
         btn("Repair after accidental format", () => taskPassword(area, d, "repair-header", "Repair drive header",
           "Use this if Windows was allowed to format or initialise the drive. It restores the header from the backup kept at the end of the drive."))));
       groups.push(group("Remove encryption", btn("Decrypt drive permanently…", () => taskDecrypt(area, d), "danger")));
+      groups.push(group("Erase",
+        btn("Erase: destroy the key…", () => taskErase(area, d, "crypto"), "danger"),
+        btn("Wipe every byte…", () => taskErase(area, d, "wipe"), "danger")));
     } else {
       groups.push(group("Protect",
         btn("Encrypt this drive…", () => taskEncrypt(area, d), "primary"),
         btn("Safely remove", () => doEject(d))));
       if (cls === "plain") groups.push(group("Staging",
         btn("Use as staging drive", () => doStaging(d, "mount"))));
+      if (d.kind !== "blank") groups.push(group("Erase", btn("Wipe every byte…", () => taskErase(area, d, "wipe"), "danger")));
     }
   } else if (d.staging) {
     head.push(el("p", { class: "note" }, "In use as a staging drive for decryption. Free space here holds an encrypted temporary copy."));
@@ -281,6 +287,44 @@ function taskEncrypt(area, d) {
     }, true);
 }
 
+// Crypto-erase destroys the key headers (seconds); a wipe also zeroes and
+// reads back every byte (about as long as filling the drive twice).
+async function taskErase(area, d, method) {
+  let backups = [];
+  try { backups = await api("GET", "/api/drives/header-backups?path=" + encodeURIComponent(d.path)); } catch (e) { backups = []; }
+  const crypto = method === "crypto";
+  const n = backups.length;
+  const intro = el("div", {},
+    el("p", { class: "warn" }, crypto
+      ? "This destroys the drive's encryption key. Everything on it becomes permanently unreadable, even with the password or recovery key. Takes a few seconds."
+      : "This destroys any encryption key, then overwrites every byte of the drive with zeros and reads it all back to check. Everything on it is lost. On a " +
+        gb(d.size_bytes) + " drive this can take " + wipeEstimate(d.size_bytes) + "."),
+    n ? el("p", {}, !d.serial && n > 1
+          ? "This drive has no serial number, so the Station cannot tell which of " + plural(n, "header backup", "header backups") +
+            " is this drive's. They will be kept; remove them by hand if they belong to this drive."
+          : "The Station's " + plural(n, "header backup", "header backups") + " for this drive will also be deleted, so the recovery key cannot bring it back.")
+      : null,
+    el("p", { class: "note" }, "Flash drives keep spare memory that no software can reach, so traces of data written before encryption may survive. " +
+      "For drives that held highly sensitive data, physically destroy them after erasing. Header backups you exported elsewhere still work with the recovery key: delete them too."));
+  taskForm(area, crypto ? "Erase: destroy the key" : "Wipe every byte", intro,
+    [el("label", {}, "Type the last 4 characters of the serial number",
+       el("span", { class: "hint" }, "Serial: " + (d.serial || d.model || d.kname)),
+       el("input", { type: "text", name: "confirm", class: "code", maxlength: 4, autocomplete: "off", spellcheck: "false" })),
+     el("label", {}, "Type ERASE to continue",
+       el("input", { type: "text", name: "word", class: "code", maxlength: 5, autocomplete: "off", spellcheck: "false" }))],
+    crypto ? "Destroy the key" : "Wipe the drive", async (f) => {
+      if (val(f, "confirm") !== last4(d)) throw new Error("The confirmation does not match this drive's serial number. Nothing was erased.");
+      if (val(f, "word") !== "ERASE") throw new Error("Type ERASE in capitals to continue. Nothing was erased.");
+      const r = await api("POST", "/api/drives/erase", { path: d.path, identity: identityOf(d), method, confirm: "ERASE" });
+      area.replaceChildren();
+      await runOperation(r.op_id, crypto ? "Erasing drive" : "Wiping drive", !crypto);
+    }, true);
+}
+function wipeEstimate(bytes) {               // write ~20 MB/s and read ~60 MB/s: a typical USB 2/3 stick
+  const mins = Math.max(1, Math.round((bytes / 20e6 + bytes / 60e6) / 60));
+  return mins < 90 ? "about " + plural(mins, "minute", "minutes") : "about " + plural(Math.round(mins / 60), "hour", "hours");
+}
+
 async function taskDecrypt(area, d) {
   let staging = [];
   try { staging = await api("GET", "/api/staging"); } catch (e) { staging = []; }
@@ -323,7 +367,7 @@ async function doEject(d) {
 // ------------------------------------------------------------- operations
 function openSheet(title, ...content) {
   $("sheet-title").textContent = title;
-  $("sheet-content").replaceChildren(...content);
+  $("sheet-content").replaceChildren(...content.filter((c) => c !== null && c !== undefined));
   $("sheet").hidden = false;
 }
 function closeSheet() { $("sheet-content").replaceChildren(); $("sheet").hidden = true; S.panelSig = null; refresh(); }
@@ -331,12 +375,16 @@ function alertSheet(title, text) {
   openSheet(title, el("p", {}, text), el("div", { class: "buttons" }, el("button", { type: "button", class: "btn primary", onclick: closeSheet }, "Close")));
 }
 
-async function runOperation(opId, title) {
+async function runOperation(opId, title, stoppable) {
   const bar = el("span");
   const stage = el("p", { class: "stage" }, "Starting");
   const pct = el("p", {}, "");
+  const stop = stoppable ? el("div", { class: "buttons" }, el("button", { type: "button", class: "btn", onclick: async (ev) => {
+    ev.target.disabled = true; ev.target.textContent = "Stopping…";
+    try { await api("POST", "/api/ops/" + opId + "/cancel"); } catch (e) { ev.target.textContent = e.message; }
+  } }, "Stop wiping")) : null;
   openSheet(title, el("div", { class: "meter", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100 }, bar), pct, stage,
-    el("p", { class: "note" }, "Keep the drive connected until this finishes."));
+    el("p", { class: "note" }, "Keep the drive connected until this finishes."), stop);
   for (;;) {
     let op;
     try { op = await api("GET", "/api/ops/" + opId); }
@@ -345,6 +393,7 @@ async function runOperation(opId, title) {
     stage.textContent = stageText(op.stage);
     if (op.state === "running") { await sleep(1000); continue; }
     if (op.state === "failed") return showFailure(title, op);
+    if (op.state === "cancelled") return showStopped(op);
     if (op.state === "awaiting_confirmation") return confirmDecrypt(op);
     if (op.state === "succeeded" && op.recovery_key_available) return showRecoveryKey(op);
     return showSuccess(op);
@@ -352,10 +401,22 @@ async function runOperation(opId, title) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function erasedFacts(r) {
+  if (!r || !r.keys_destroyed) return null;
+  return el("p", {}, "The encryption keys were destroyed and checked" +
+    (r.header_backups_deleted ? ", and " + plural(r.header_backups_deleted, "header backup was", "header backups were") + " deleted" : "") + ".");
+}
+
+function showStopped(op) {
+  openSheet("Wipe stopped", el("p", {}, "The wipe was stopped before every byte was overwritten."), erasedFacts(op.result),
+    el("div", { class: "buttons" }, el("button", { type: "button", class: "btn primary", onclick: closeSheet }, "Close")));
+}
+
 function showFailure(title, op) {
   openSheet(title + " did not complete",
     el("p", { class: "error" }, op.error.message),
     op.error.recovery ? el("p", {}, op.error.recovery) : null,
+    erasedFacts(op.result),
     el("div", { class: "buttons" }, el("button", { type: "button", class: "btn primary", onclick: closeSheet }, "Close")));
 }
 
@@ -367,8 +428,17 @@ function showSuccess(op) {
     recover: "Access restored. The drive now opens with your new password.",
     repair_header: "Header repaired. The drive opens with your password again.",
     decrypt: "Decryption finished and every file was checked. The drive now works on any computer without a password.",
+    erase_crypto: "The encryption key was destroyed and checked. The drive's contents can no longer be decrypted. It is now blank.",
+    erase_wipe: "Every byte was overwritten with zeros and read back. The drive is now blank.",
   }[op.kind] || "Done.";
-  openSheet("Done", el("p", {}, msg), el("div", { class: "buttons" }, el("button", { type: "button", class: "btn primary", onclick: closeSheet }, "Close")));
+  const r = op.result || {};
+  const extra = (op.kind || "").startsWith("erase_") ? [
+    el("p", {}, r.header_backups_deleted ? plural(r.header_backups_deleted, "header backup was", "header backups were") + " deleted from the Station."
+                                         : "The Station held no header backups for this drive."),
+    r.header_backups_kept_ambiguous ? el("p", { class: "warn" }, plural(r.header_backups_kept_ambiguous, "header backup was", "header backups were") +
+      " kept: this drive has no serial number, so the Station cannot tell which are its own.") : null,
+    r.write_mb_per_s ? el("p", { class: "note" }, "Write speed: " + r.write_mb_per_s + " MB/s.") : null] : [];
+  openSheet("Done", el("p", {}, msg), ...extra, el("div", { class: "buttons" }, el("button", { type: "button", class: "btn primary", onclick: closeSheet }, "Close")));
 }
 
 async function showRecoveryKey(op) {

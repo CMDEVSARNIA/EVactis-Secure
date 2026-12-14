@@ -243,3 +243,60 @@ def test_unlocked_drive_belongs_to_desktop_user_only(loopdev, tmp_path, monkeypa
         for info in list(s.unlocked.values()):
             subprocess.call(["umount", "-l", info["mountpoint"]])
         shutil.rmtree(pub, ignore_errors=True)
+
+
+def test_crypto_erase_and_wipe(svc, loopdev):
+    """Encrypt -> crypto-erase: the password no longer opens it and the Station's
+    header backups are gone. Then refusals, a stopped wipe and a full wipe."""
+    d = drive(svc, loopdev)
+    ident = {k: d[k] for k in ("vendor", "model", "serial", "size_bytes", "transport")}
+
+    # nothing to destroy on a blank drive
+    with pytest.raises(ProtocolError, match="no key to destroy"):
+        svc.handle("erase", {"path": loopdev, "identity": ident, "method": "crypto", "confirm": "ERASE"})
+
+    ok(svc, "encrypt", path=loopdev, identity=ident, password=PW, layout="A")
+    assert len(svc.handle("header_backups", {"path": loopdev})) == 1
+
+    # wrong identity and missing confirmation write nothing
+    with pytest.raises(ProtocolError, match="identity"):
+        svc.handle("erase", {"path": loopdev, "identity": dict(ident, size_bytes=1), "method": "crypto",
+                             "confirm": "ERASE"})
+    with pytest.raises(ProtocolError, match="ERASE"):
+        svc.handle("erase", {"path": loopdev, "identity": ident, "method": "crypto", "confirm": "no"})
+    # an unlocked drive is refused
+    ok(svc, "unlock", path=loopdev, password=PW)
+    with pytest.raises(ProtocolError, match="lock the drive first|mounted"):
+        svc.handle("erase", {"path": loopdev, "identity": ident, "method": "crypto", "confirm": "ERASE"})
+    svc.handle("lock", {"path": loopdev})
+
+    st = ok(svc, "erase", path=loopdev, identity=ident, method="crypto", confirm="ERASE")
+    r = st["result"]
+    assert r["verified"] and r["header_backups_deleted"] == 1 and r["kind_before"] == "evactis_a?"
+    assert svc.handle("header_backups", {"path": loopdev}) == []
+    assert drive(svc, loopdev)["kind"] == "blank"
+    st = wait(svc, svc.handle("unlock", {"path": loopdev, "password": PW})["op_id"])
+    assert st["state"] == "failed"                                   # the key is gone
+
+    # stopping a wipe: the keys are destroyed before the long pass starts
+    with open(loopdev, "r+b") as f:
+        f.write(os.urandom(4096))
+    op_id = svc.handle("erase", {"path": loopdev, "identity": ident, "method": "wipe", "confirm": "ERASE"})["op_id"]
+    svc.handle("op_cancel", {"op_id": op_id})
+    st = wait(svc, op_id)
+    if st["state"] == "cancelled":                                   # unless it already finished
+        assert st["result"]["keys_destroyed"]
+    else:
+        assert st["state"] == "succeeded"
+    with pytest.raises(ProtocolError, match="only a running wipe"):
+        svc.handle("op_cancel", {"op_id": op_id})
+
+    # full wipe: every byte zero, read back
+    with open(loopdev, "r+b") as f:
+        f.seek(20 << 20)
+        f.write(os.urandom(1 << 20))
+    st = ok(svc, "erase", path=loopdev, identity=ident, method="wipe", confirm="ERASE")
+    assert st["result"]["verified"] and st["result"]["bytes_overwritten"] == ident["size_bytes"]
+    assert st["progress"] == 100.0
+    with open(loopdev, "rb") as f:
+        assert not any(f.read())

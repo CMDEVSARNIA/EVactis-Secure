@@ -214,6 +214,7 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
   <li>Keep the Station offline and physically secure. Anyone who can use its screen can use its functions.</li>
   <li>Changing a password does not fully revoke the old one on a flash drive. If a password was exposed, remove encryption and encrypt the drive again, which creates new keys.</li>
   <li>A drive's maker, model, serial number and size are visible without the password. Everything stored on it, including file names, is encrypted.</li>
+  <li>To get rid of a drive, select it on the Station and choose <strong>Erase: destroy the key</strong> (seconds, Evactis drives) or <strong>Wipe every byte</strong> (any drive, slow). Both delete the Station's header backups for the drive. Header backup archives you made with the command above still work with the drive's recovery key, so make a new archive afterwards and destroy the old one. For drives that held highly sensitive data, physically destroy them after erasing: flash drives keep spare memory that no software can reach.</li>
   <li>Removing encryption permanently happens only on the Station. It copies your files to an encrypted temporary location, checks every file, asks you to confirm, and checks every file again before deleting the temporary copy.</li>
 </ul>
 

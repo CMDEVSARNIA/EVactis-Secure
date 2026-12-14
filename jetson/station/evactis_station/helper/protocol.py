@@ -116,6 +116,9 @@ SCHEMAS = {
                         "confirm": (_choice("DECRYPT"), True)},
     "decrypt_cancel": {"op_id": (_str(OP_ID, 16), True)},
     "decrypt_pending": {},
+    "erase": {"path": (PATH, True), "identity": (_identity, True), "method": (_choice("crypto", "wipe"), True),
+              "confirm": (_choice("ERASE"), True)},
+    "op_cancel": {"op_id": (_str(OP_ID, 16), True)},
     "decrypt_resume": {"journal": (_str(JOURNAL, 4000), True), "path": (PATH, True),
                        "password": (PASSWORD, True)},
 }

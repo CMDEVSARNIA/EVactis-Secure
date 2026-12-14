@@ -16,7 +16,7 @@ import threading
 import time
 import uuid
 
-from evactis_engine import decrypt, devices, engine, fs, layout, recovery
+from evactis_engine import decrypt, devices, engine, erase, fs, layout, recovery
 from evactis_engine.disk import BlockDisk
 from evactis_engine.secret import Secret
 from evactis_engine.veracrypt import KDF_ARGON2ID, KDF_PBKDF2_SHA512, VeraCrypt, VeraCryptError
@@ -65,6 +65,7 @@ class Operation(object):
         self.finished = None
         self.recovery_key = None            # Secret, encrypt only, handed out once
         self.journal = None                 # decrypt only
+        self.cancel_requested = False       # erase (wipe) only
 
     def public(self):
         return {"op_id": self.id, "kind": self.kind, "path": self.path, "state": self.state,
@@ -152,7 +153,7 @@ class HelperService(object):
                     op.result = result
         except Exception as e:     # report everything; never claim success
             with self.lock:
-                op.state = "failed"
+                op.state = "cancelled" if getattr(e, "cancelled", False) else "failed"
                 op.error = {"message": str(e) or e.__class__.__name__,
                             "recovery": getattr(e, "recovery", "")}
             log.warning("op %s %s failed: %s", op.id, op.kind, e)
@@ -554,6 +555,63 @@ class HelperService(object):
             op.state, op.finished = "cancelled", time.time()
         self.emit("op_cancelled", op_id=op_id, path=op.path)
         return {"cancelled": True, "drive_unchanged": True}
+
+    # ----------------------------------------------------------------- erasing
+
+    ERASABLE_BY_KEY = ("evactis_b", "evactis_a?")
+
+    def cmd_erase(self, path, identity, method, confirm):
+        """Crypto-erase (EVACTIS drives) or full wipe (any drive). DESTRUCTIVE.
+
+        The Station's header backups for the drive are deleted as soon as the
+        keys are verifiably gone, so the recovery key cannot bring it back.
+        """
+        if confirm != "ERASE":
+            raise ProtocolError("not_confirmed", "type ERASE to confirm")
+        disk = self._disk(path, identity)
+        disks, _ = devices.collect()
+        kind = devices.classify(devices.find(disks, disk.path), layout.read_sector0(disk.path))
+        if method == "crypto" and kind not in self.ERASABLE_BY_KEY:
+            raise ProtocolError("refused", "this drive is not encrypted, so there is no key to destroy; "
+                                           "use Wipe drive instead")
+        target = disk.path
+
+        def run(op):
+            backups = {}
+
+            def after_keys():
+                backups.update(erase.delete_header_backups(self.cfg.header_store, identity))
+                # Kept even if a wipe is stopped or fails later: the keys are already gone.
+                op.result = {"method": method, "keys_destroyed": True,
+                             "header_backups_deleted": backups.get("deleted", 0),
+                             "header_backups_kept_ambiguous": backups.get("kept_ambiguous", 0)}
+
+            def stage(s):
+                op.stage = s
+            if method == "crypto":
+                report = erase.crypto_erase(target, stage=stage)
+                after_keys()
+            else:
+                report = erase.full_wipe(target, stage=stage, after_keys=after_keys,
+                                         progress=lambda pct: setattr(op, "progress", round(pct, 1)),
+                                         cancelled=lambda: op.cancel_requested)
+            op.progress = 100.0
+            self.emit("drive_erased", path=path, method=method)
+            return {"method": method, "kind_before": kind, "verified": report["verified"],
+                    "size_bytes": report["size_bytes"], "bytes_overwritten": report["bytes_overwritten"],
+                    "write_mb_per_s": report.get("write_mb_per_s"),
+                    "header_backups_deleted": backups.get("deleted", 0),
+                    "header_backups_kept_ambiguous": backups.get("kept_ambiguous", 0)}
+        return self._start("erase_" + method, path, run)
+
+    def cmd_op_cancel(self, op_id):
+        """Stop a running wipe. The keys are destroyed first, so a stopped wipe is still crypto-erased."""
+        with self.lock:
+            op = self.ops.get(op_id)
+            if not op or op.kind != "erase_wipe" or op.state != "running":
+                raise ProtocolError("refused", "only a running wipe can be stopped")
+            op.cancel_requested = True
+        return {"stopping": True}
 
     def cmd_decrypt_pending(self):
         """Unfinished decryptions that need the user: not ones this helper is

@@ -37,6 +37,10 @@ def test_valid_request_parses():
     (req("encrypt", path="/dev/sdb", identity={"serial": "x"}, password="x" * 14, layout="A"), "bad_argument"),
     (req("decrypt_confirm", op_id="0" * 16, password="p", confirm="yes"), "bad_argument"),
     (req("op_status", op_id="../../etc"), "bad_argument"),
+    (req("erase", path="/dev/sdb", identity=IDENT, method="crypto", confirm="erase"), "bad_argument"),
+    (req("erase", path="/dev/sdb", identity=IDENT, method="shred", confirm="ERASE"), "bad_argument"),
+    (req("erase", path="/dev/sdb", method="wipe", confirm="ERASE"), "bad_argument"),
+    (req("erase", path="/dev/mmcblk0", identity=IDENT, method="wipe", confirm="ERASE"), "bad_argument"),
     (b"{" + b" " * protocol.MAX_LINE + b"}\n", "too_large"),
 ])
 def test_rejections(line, code):

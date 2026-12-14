@@ -120,6 +120,22 @@ const LONG = 15 * 60 * 1000;
   await page.waitForSelector("text=/Not encrypted \\(exfat\\)|Not encrypted, unrecognised contents/", { timeout: 20000 });
   await shot("11-plain-drive");
 
+  step("wipe");
+  await page.click("text=Wipe every byte…");
+  await page.waitForSelector("form.task input[name=word]");
+  const ident = (await page.textContent("form.task .hint")).replace("Serial: ", "").trim();
+  await page.fill("form.task input[name=confirm]", ident.slice(-4));
+  await page.fill("form.task input[name=word]", "erase");                // wrong case: refused in the browser
+  await page.click("form.task button[type=submit]");
+  await page.waitForSelector("text=Type ERASE in capitals");
+  await page.fill("form.task input[name=word]", "ERASE");
+  await shot("12-wipe-form");
+  await page.click("form.task button[type=submit]");
+  await page.waitForSelector("text=Every byte was overwritten with zeros", { timeout: LONG });
+  await shot("13-wiped");
+  await closeSheet();
+  await page.waitForSelector("text=/Empty drive/", { timeout: 20000 });
+
   step("history");
   await page.click("button[data-view=history]");
   await page.waitForSelector("#history-rows tr td");
@@ -129,8 +145,9 @@ const LONG = 15 * 60 * 1000;
   if (!(await page.isVisible("#view-history")) || (await page.isVisible("#view-drives")))
     throw new Error("History view not shown (or drives view not hidden)");
   if (await page.isVisible("#banner")) problems.push("interrupted-decryption banner shown after a completed decryption");
-  await shot("12-history");
+  await shot("14-history");
   const html = await page.content();
+  if (!html.includes("erase wipe")) problems.push("wipe missing from history");
   for (const secret of [PW1, PW2, key, "board-minutes"]) {
     if (html.includes(secret)) problems.push("secret visible in history page: " + secret.slice(0, 6) + "…");
   }

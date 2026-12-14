@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
 """
 
 ALLOWED_DETAIL_KEYS = {"op_id", "layout", "kdf", "state", "stage", "error", "files", "dirs", "bytes",
-                       "mountpoint", "readonly", "verified", "type", "kind", "header_backup"}
+                       "mountpoint", "readonly", "verified", "type", "kind", "header_backup",
+                       "method", "header_backups_deleted", "header_backups_kept_ambiguous"}
 
 
 class Store(object):
@@ -71,6 +72,12 @@ class Store(object):
         with self._lock:
             self.db.execute("UPDATE drives SET encrypted_at=?, layout=? WHERE serial=?",
                             (int(time.time()), layout, serial))
+
+    def mark_erased(self, serial):
+        if not serial:
+            return
+        with self._lock:
+            self.db.execute("UPDATE drives SET encrypted_at=NULL, layout=NULL WHERE serial=?", (serial,))
 
     def known_drive(self, serial):
         with self._lock:

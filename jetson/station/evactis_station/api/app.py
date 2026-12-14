@@ -23,7 +23,7 @@ import stat
 import threading
 import time
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Path, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -99,6 +99,13 @@ class DecryptStartReq(Model):
 class DecryptConfirmReq(Model):
     op_id: str = Field(..., pattern=OPID)
     password: str = Password
+    confirm: str = Field(..., max_length=16)
+
+
+class EraseReq(Model):
+    path: str = Field(..., pattern=DEV)
+    identity: Identity
+    method: str = Field(..., pattern=r"^(crypto|wipe)$")
     confirm: str = Field(..., max_length=16)
 
 
@@ -333,6 +340,19 @@ def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True,
         store.audit("decrypt_cancel", "succeeded", op_id=r.op_id)
         return res
 
+    @app.post("/api/drives/erase")
+    def erase_drive(r: EraseReq):
+        if r.confirm != "ERASE":
+            raise HTTPException(400, detail={"code": "not_confirmed", "message": "type ERASE to confirm"})
+        return call("erase", ("erase_" + r.method, r.path, r.identity.serial), path=r.path,
+                    identity=r.identity.model_dump(), method=r.method, confirm="ERASE")
+
+    @app.post("/api/ops/{op_id}/cancel")
+    def op_cancel(op_id: str = Path(..., pattern=OPID)):
+        res = call("op_cancel", op_id=op_id)
+        store.audit("wipe_stop", "requested", op_id=op_id)
+        return res
+
     @app.get("/api/decrypt/pending")
     def decrypt_pending():
         return call("decrypt_pending")
@@ -347,13 +367,11 @@ def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True,
         return call("op_list")
 
     @app.get("/api/ops/{op_id}")
-    def op(op_id: str):
-        OpReq(op_id=op_id)
+    def op(op_id: str = Path(..., pattern=OPID)):
         return call("op_status", op_id=op_id)
 
     @app.post("/api/ops/{op_id}/recovery-key")
-    def recovery_key(op_id: str):
-        OpReq(op_id=op_id)
+    def recovery_key(op_id: str = Path(..., pattern=OPID)):
         res = call("take_recovery_key", op_id=op_id)
         store.audit("recovery_key_shown", "succeeded", op_id=op_id)
         return res
@@ -384,6 +402,15 @@ def create_app(helper, db_path, web_dir=None, port=8730, start_event_pump=True,
                             for drv in helper.call("list_drives"):
                                 if drv["path"] == d.get("path"):
                                     store.mark_encrypted(drv.get("serial"), lay)
+                        if (d.get("kind") or "").startswith("erase_") and outcome in ("succeeded", "cancelled"):
+                            st = helper.call("op_status", op_id=d["op_id"])
+                            res = st.get("result") or {}
+                            store.audit("header_backups_deleted", "succeeded", d.get("path"),
+                                        header_backups_deleted=res.get("header_backups_deleted"),
+                                        header_backups_kept_ambiguous=res.get("header_backups_kept_ambiguous"))
+                            for drv in helper.call("list_drives"):
+                                if drv["path"] == d.get("path"):
+                                    store.mark_erased(drv.get("serial"))
                     else:
                         store.audit(e["type"], "observed", d.get("path"))
                     store.set_meta("event_seq", since)

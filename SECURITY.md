@@ -58,6 +58,8 @@ Known limitations:
 - No auto-format, ever. Not on the Station, not in Unlocker.
 - Journaled, resumable permanent decryption that never destroys the last verified copy.
 - No success status without verification.
+- Erasing (crypto-erase or full wipe): guard, identity match, typed serial digits **and** `ERASE`, checked at the UI, the API and the helper. The drive must be locked and not mounted, and is hidden from the desktop while it runs. Keys are destroyed and read back before anything else. The Station's header backups for the drive are deleted only after that check, so the recovery key cannot revive it. Backups are kept when ambiguous (a serial-less drive with several candidates), so another drive's only recovery path is never deleted.
+- Claims are limited to what software can do on flash: "erased", never "unrecoverable". NIST SP 800-88 classes overwriting USB flash media as *clear*, not *purge*; physical destruction is the purge. Remapped blocks may keep pre-encryption data and older header copies (the latter useless without a matching password or recovery key). Exported header backups and archives of the header store are outside the Station's reach.
 
 ## 5. Known product limitations (must appear in user documentation)
 

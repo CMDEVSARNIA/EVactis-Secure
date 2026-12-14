@@ -40,9 +40,29 @@ Use this when you no longer want password protection. The drive becomes an ordin
 
 If the power fails during step 5, your files are safe in the temporary copy. Keep the staging drive and resume.
 
+## Erase a drive
+
+Two ways, both under **Erase** on a selected, locked drive. Both ask you to type the last 4 characters of the serial number and `ERASE`.
+
+| | **Erase: destroy the key** | **Wipe every byte** |
+|---|---|---|
+| For | Evactis-encrypted drives | Any drive |
+| What it does | Overwrites the drive's encryption key (both copies, at the start and end of the drive) and its partition table, then reads them back to check | Destroys any key first, then writes zeros over the whole drive and reads every byte back |
+| Time | Seconds | Roughly as long as filling the drive twice (about an hour for 64 GB on a typical stick) |
+| Afterwards | The drive is blank. Its old contents are encrypted noise that nothing can decrypt, not the password and not the recovery key | The drive is blank and reads as zeros |
+
+Both also delete the Station's **header backups** for the drive, so the recovery key cannot bring it back. Exception: for a drive with **no serial number**, if the Station holds several backups that could be its own, they are kept, because they may belong to another drive of the same make and size. The result screen says so.
+
+You can stop a wipe. The key is destroyed before the long pass starts, so a stopped wipe has still made the old contents unreadable.
+
+What erasing cannot do:
+- **Copies outside the Station.** Header backups you exported, or archives of `/var/lib/evactis/headers` (setup guide, chapter 7), still open the drive together with its recovery key. Delete them as well.
+- **Spare memory inside the drive.** Flash drives keep spare blocks that no software can reach. Data written to the drive *before* it was encrypted may survive there, and so may an old copy of the key. Reading those blocks needs the memory chip removed in a lab, and an old key copy is useless without a password or recovery key that matched it. For drives that held highly sensitive data, physically destroy them (shred, or drill through the memory chip) after erasing.
+- **The Station's own memory card.** Deleted header backups are overwritten in place, but the memory card is flash too, and may keep old blocks.
+
 ## What the Station records
 
-**History** lists every operation: what, when, which drive and the result. Passwords, recovery keys and file names are never recorded.
+**History** lists every operation: what, when, which drive and the result, including erasures and how many header backups were deleted. Passwords, recovery keys and file names are never recorded.
 
 ## Things to know
 
