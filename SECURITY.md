@@ -1,0 +1,52 @@
+# Evactis Secure — Security Model
+
+Status: **PROPOSED (Phase 1).** It will be revised in Phase 6.
+
+## 1. What Evactis protects against
+
+| Threat | Protected? |
+|---|---|
+| Lost or stolen USB drive, attacker without the password | **Yes.** All stored data is encrypted with AES-256-XTS. The strength depends on the password and the KDF (D3) |
+| Attacker reads the drive on another computer | Yes. The drive looks like random data |
+| Accidental exposure by copying files to an unencrypted stick | No. Out of scope |
+| Malware on the Windows PC while the drive is unlocked | **No.** An unlocked drive is readable by any process of that user. Same for any disk-encryption product |
+| Keylogger on the Windows PC | **No.** It captures the password |
+| Attacker with the old password + raw NAND access after a password change | **No** (wear-levelling). Use "Re-key Drive" (D9) or a fresh drive |
+| Data that was on the stick before encryption | **Not guaranteed erased** (wear-levelling). Use new drives |
+| Holder of the recovery key + header backup | Has full access by design until re-key |
+
+## 2. Secret-handling rules (enforced by code review and tests)
+
+1. Passwords and keys never appear in process arguments, environment variables, log lines, exception messages, the SQLite database, temporary files or crash dumps.
+2. Secrets go to VeraCrypt or cryptsetup only through **stdin**.
+3. Secrets are held in mutable buffers (`bytearray` / pinned `byte[]`) and overwritten after use. **Known limitation:** Python and .NET runtimes may leave copies we cannot wipe. Their lifetime is kept short, and the web process never holds a drive password longer than one request.
+4. The Station has no disk-backed swap (zram only, or none). Core dumps are disabled for the Evactis services.
+5. The recovery key is displayed once and never stored by Evactis.
+6. Logs record operation, device identity, result and timestamps only. A test greps all log output for injected canary passwords.
+
+## 3. Station hardening
+
+- Local kiosk access only (D7). API bound to loopback. No inbound network services required. SSH off in production images.
+- Privilege split: unprivileged API, plus a small root helper with a fixed command set, peer-credential checks and systemd sandboxing.
+- Desktop auto-mount (udisks2/GNOME automount) disabled, so the OS never touches Evactis drives on its own.
+- **If running on the original Jetson Nano (D1-a):** kernel 4.9 receives no security fixes. The appliance must stay offline and unexposed. Userspace patches come through Ubuntu Pro ESM until 2028.
+
+## 4. Destructive-operation safeguards
+
+- Device guard (ARCHITECTURE §4.2) before every write.
+- Explicit confirmation: the user types the last characters of the drive's serial number.
+- No auto-format, ever. Not on the Station, not in Unlocker.
+- Journaled, resumable permanent decryption that never destroys the last verified copy.
+- No success status without verification.
+
+## 5. Known product limitations (must appear in user documentation)
+
+1. Windows shows a "format this disk" prompt for drives it can't read (layout A, possibly B). **Never click Format.**
+2. A password change is not a revocation on flash media.
+3. Make, model, serial and capacity of the drive are visible without the password.
+4. The Windows PC needs VeraCrypt installed.
+5. Permanent decryption needs a second storage device at least as large as the data.
+
+## 6. Reporting vulnerabilities
+
+To be defined before release (contact address and disclosure policy).

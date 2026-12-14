@@ -1,0 +1,4 @@
+evactis-inspect-*.txt
+__pycache__/
+*.pyc
+.venv/
