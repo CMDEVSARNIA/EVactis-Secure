@@ -24,6 +24,7 @@ Decisions D1–D8 are approved ([docs/decisions.md](docs/decisions.md)).
 |---|---|
 | [docs/setup/Evactis-Secure-Setup-Guide.pdf](docs/setup/Evactis-Secure-Setup-Guide.pdf) | **Branded setup guide** (Station, Windows Unlocker, first drive). Source: `docs/setup/guide.html`, rebuild with `docs/setup/build.sh` |
 | [docs/installation.md](docs/installation.md) | Installing the Station |
+| [docs/release.md](docs/release.md) | Release files (Windows installer, Jetson `.deb`), building them, code signing |
 | [docs/api-reference.md](docs/api-reference.md) | Every API: the Station web API, the helper protocol, Linux and Windows interfaces used, install-time downloads |
 | [docs/recovery.md](docs/recovery.md) | What to do when something goes wrong |
 | [docs/phase2-runbook.md](docs/phase2-runbook.md) | Hardware validation steps |

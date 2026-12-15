@@ -17,6 +17,8 @@ dotnet test tests/Evactis.Unlocker.Core.Tests
 dotnet publish src/EvactisUnlocker -c Release -r win-x64 --self-contained false
 ```
 
+Installer: `scripts/build-release.sh --windows-only` builds `EvactisUnlocker-<v>-setup.exe` with NSIS (`installer/EvactisUnlocker.nsi`): per-user, no administrator rights, prerequisite checks, start at sign-in, uninstaller, silent `/S`. See [docs/release.md](../docs/release.md).
+
 On Linux, the Core tests run with any .NET 8 SDK. Building the WPF app needs **Microsoft's** SDK (`dotnet-install.sh`); Ubuntu's `dotnet-sdk-8.0` package lacks the Windows Desktop targets. `EnableWindowsTargeting` is set in `Directory.Build.props`.
 
 ## Re-validating for a new VeraCrypt release

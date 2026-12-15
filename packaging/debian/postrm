@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+case "$1" in
+  purge)
+    rm -rf /etc/evactis /var/lib/evactis-api
+    if [ -d /var/lib/evactis ]; then
+      echo "EVACTIS: kept /var/lib/evactis (header backups that recovery keys need, and decryption journals)."
+      echo "EVACTIS: back it up, or delete it yourself if no drive encrypted here still needs recovering."
+    fi ;;
+esac
+exit 0

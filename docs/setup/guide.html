@@ -55,7 +55,8 @@
   <tr><th style="width:38%">You need</th><th>Notes</th></tr>
   <tr><td>NVIDIA Jetson Nano developer kit with a microSD card (32 GB or larger)</td><td>Flashed with JetPack 4.6.6, the last release for this board.</td></tr>
   <tr><td>Display, keyboard and mouse (or a touchscreen)</td><td>The Station has its own screen. It is never used over a network.</td></tr>
-  <tr><td>Internet access, once</td><td>Only during installation, to download packages and the VeraCrypt source.</td></tr>
+  <tr><td>The release files</td><td><span class="mono">evactis-station_0.5.0_arm64.deb</span> and <span class="mono">SHA256SUMS</span>, from your administrator or the release page, on a USB drive or downloaded.</td></tr>
+  <tr><td>Internet access, once</td><td>Only during installation, for the standard Ubuntu packages the Station uses. VeraCrypt and the Station's own components are inside the package.</td></tr>
   <tr><td>A second USB drive, optional</td><td>Used as temporary space when removing encryption from large drives.</td></tr>
 </table>
 
@@ -75,25 +76,30 @@
 
 <!-- =============================================================== 3 -->
 <h2 class="chapter"><span class="no">3</span>Set up Evactis Station</h2>
-<p class="lead">About one hour, most of it waiting for the installer.</p>
+<p class="lead">Under an hour, most of it flashing JetPack.</p>
 
 <h3>Install</h3>
 <ol class="steps">
   <li>Flash the microSD card with <strong>JetPack 4.6.6</strong> using NVIDIA's instructions, start the Jetson and complete Ubuntu's first-start setup. Create your own administrator account; Evactis creates its own accounts later.</li>
-  <li>Connect the Jetson to the internet and open a terminal.</li>
-  <li>Get the Evactis Secure software from your administrator or repository and change into its folder:
-<pre><code>git clone &lt;your Evactis Secure repository&gt; evactis-secure
-cd evactis-secure</code></pre></li>
-  <li>Run the installer from your own account:
-<pre><code>sudo deployment/install.sh</code></pre>
-  It installs the system packages, builds VeraCrypt from its signature-checked source (15 to 30 minutes on a Jetson Nano), creates the Evactis services and adds <strong>EVACTIS Secure Station</strong> to the applications menu. It allows your account to use the Station, and stops the desktop from opening USB drives on its own. It is safe to run again.</li>
+  <li>Connect the Jetson to the internet and open a terminal in the folder that holds the release files.</li>
+  <li>Check that the package arrived intact:
+<pre><code>sha256sum -c --ignore-missing SHA256SUMS</code></pre>
+  It must say <strong>OK</strong> for the package. If it does not, do not install it.</li>
+  <li>Install it from your own account:
+<pre><code>sudo apt install ./evactis-station_0.5.0_arm64.deb</code></pre>
+  apt fetches the standard Ubuntu packages the Station needs. VeraCrypt 1.26.31 (built from its signature-checked source) and the Station's Python components come from inside the package and are checked against their checksums; nothing else is downloaded. The package creates the Evactis services, adds <strong>EVACTIS Secure Station</strong> to the applications menu, allows your account to use the Station, and stops the desktop from opening USB drives on its own.</li>
   <li>Sign out and back in once.</li>
   <li>Open <strong>EVACTIS Secure Station</strong> from the applications menu. It opens in its own window and shows <strong>Ready</strong> in the top right corner. You can keep using the Jetson for other work while it is open.</li>
 </ol>
 
 <div class="callout">
   <p class="title">Other accounts, and a dedicated station</p>
-  <p>Only accounts in the <code>evactis-users</code> group can open the Station. To add one: <code>sudo usermod -aG evactis-users NAME</code>. If the Jetson will do nothing but encrypt drives, install kiosk mode instead: <code>sudo deployment/install.sh --mode kiosk</code>. Then set <code>AutomaticLoginEnable=true</code> and <code>AutomaticLogin=evactis-kiosk</code> under <code>[daemon]</code> in <code>/etc/gdm3/custom.conf</code>, and the Station fills the screen from power-on.</p>
+  <p>Only accounts in the <code>evactis-users</code> group can open the Station. To add one: <code>sudo usermod -aG evactis-users NAME</code>. If the Jetson will do nothing but encrypt drives, install kiosk mode instead: <code>sudo evactis-station-setup --mode kiosk</code>. Then set <code>AutomaticLoginEnable=true</code> and <code>AutomaticLogin=evactis-kiosk</code> under <code>[daemon]</code> in <code>/etc/gdm3/custom.conf</code>, and the Station fills the screen from power-on.</p>
+</div>
+
+<div class="callout">
+  <p class="title">Updating and removing</p>
+  <p>To update, install the newer package the same way; your settings are kept. The package refuses to update or remove itself while an operation is running or a drive is unlocked. <code>sudo apt remove evactis-station</code> removes the Station; <code>/var/lib/evactis</code>, which holds the header backups that recovery keys need, is <strong>always kept</strong>, even with <code>apt purge</code>.</p>
 </div>
 
 <div class="callout">
@@ -128,13 +134,17 @@ journalctl -u evactis-helper -n 5        # "listening on /run/evactis/helper.soc
   <li>Download <strong>VeraCrypt 1.26.31</strong> for Windows from <span class="mono">veracrypt.io</span> and install it with the standard (not portable) installation. You do not need to open it.</li>
   <li>Download and install the <strong>.NET 8 Desktop Runtime (x64)</strong> from <span class="mono">dotnet.microsoft.com</span>.</li>
   <li>Sign in as the person who will use the drives. From here on, no administrator rights are needed.</li>
-  <li>Check the Evactis Unlocker download before opening it. In PowerShell:
-<pre><code>Get-FileHash .\EvactisUnlocker-0.5.0-preview-win-x64.zip</code></pre>
-  The SHA-256 value must match the one published with the release.</li>
-  <li>Unzip it to <span class="mono">%LOCALAPPDATA%\Programs\Evactis Unlocker</span> and run <strong>EvactisUnlocker.exe</strong>. Pre-release builds are not yet code-signed, so Windows SmartScreen may warn; choose <em>More info</em>, then <em>Run anyway</em>, only for a file whose hash you checked.</li>
-  <li>To start it at every sign-in, press <span class="mono">Win+R</span>, enter <span class="mono">shell:startup</span>, and place a shortcut to <span class="mono">EvactisUnlocker.exe</span> in the folder that opens.</li>
-  <li>Right-click the Evactis icon in the notification area and choose <strong>Evactis drives…</strong>. It should say <strong>VeraCrypt is ready.</strong></li>
+  <li>Check the installer before opening it. In PowerShell, in the folder with the release files:
+<pre><code>Get-FileHash .\EvactisUnlocker-0.5.0-setup.exe</code></pre>
+  The value must match the line for that file in <span class="mono">SHA256SUMS</span>.</li>
+  <li>Run <strong>EvactisUnlocker-0.5.0-setup.exe</strong>. It installs for your account only and does not ask for administrator rights. It checks for VeraCrypt and the .NET runtime and tells you if either is missing. Keep <strong>Start when I sign in</strong> ticked, so a plugged-in Evactis drive asks for its password straight away. Pre-release builds are not yet code-signed, so Windows SmartScreen may warn; choose <em>More info</em>, then <em>Run anyway</em>, only for a file whose checksum you checked.</li>
+  <li>On the last page, leave <strong>Start EVACTIS Unlocker now</strong> ticked and choose <strong>Finish</strong>. The <strong>Evactis drives</strong> window opens and should say <strong>VeraCrypt is ready.</strong> Later, open it from the Start menu or from the Evactis icon in the notification area.</li>
 </ol>
+
+<div class="callout">
+  <p class="title">For IT: silent install and removal</p>
+  <p><span class="mono">EvactisUnlocker-0.5.0-setup.exe /S</span> installs silently for the signed-in user. Remove it from <em>Settings &gt; Apps</em>, or silently with <span class="mono">Uninstall.exe /S</span> in its folder. A portable copy, <span class="mono">EvactisUnlocker-0.5.0-win-x64.zip</span>, is also in the release.</p>
+</div>
 
 <div class="callout">
   <p class="title">If it says the VeraCrypt version is not supported</p>

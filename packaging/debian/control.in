@@ -1,0 +1,17 @@
+Package: evactis-station
+Version: @VERSION@
+Architecture: arm64
+Maintainer: EVACTIS Secure <packaging@evactis.invalid>
+Section: admin
+Priority: optional
+Installed-Size: @SIZE@
+Depends: python3, python3.8, python3.8-venv, python3-distutils, libfuse2, fuse, exfat-fuse, exfat-utils | exfatprogs, libwxbase3.0-0v5, libpcsclite1, util-linux, udev
+Recommends: chromium-browser, zenity
+Description: EVACTIS Secure Station: USB drive encryption for NVIDIA Jetson
+ Encrypts, unlocks, locks, permanently decrypts and erases USB drives with
+ VeraCrypt (AES-256, Argon2id), compatible with EVACTIS Unlocker on Windows.
+ Local only: nothing listens on the network.
+ .
+ Installs offline: VeraCrypt 1.26.31 (built from PGP-verified source) and the
+ Python packages of the local API are bundled and hash-checked.
+ Built for JetPack 4.6 (Ubuntu 18.04, arm64).

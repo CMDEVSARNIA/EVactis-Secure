@@ -14,6 +14,17 @@ It installs in one of two modes:
 
 ## 1. Install
 
+### From the release package (recommended)
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+sudo apt install ./evactis-station_0.5.0_arm64.deb
+```
+
+Internet is needed only for standard Ubuntu packages. VeraCrypt 1.26.31 and the API's Python wheels are inside the package and are checked against SHA-256 sums. The package runs the same installer as below (`evactis-station-setup` = `deployment/install.sh --skip-apt --offline`). Use `sudo evactis-station-setup --mode kiosk` or `--user NAME` to change mode or account later. Details: [release.md](release.md).
+
+### From source
+
 The Jetson needs internet access once, for packages and the VeraCrypt source:
 
 ```bash

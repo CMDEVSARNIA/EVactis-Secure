@@ -18,6 +18,7 @@ public sealed record MountedDrive(int DriveNumber, int DiskNumber, string Serial
 public partial class App : Application
 {
     private Mutex? _single;
+    private EventWaitHandle? _showRequest;
     private Forms.NotifyIcon? _tray;
     private HwndSource? _watcher;
     private IntPtr _notifyHandle;
@@ -34,11 +35,23 @@ public partial class App : Application
     {
         base.OnStartup(e);
         _single = new Mutex(true, @"Local\EvactisUnlocker", out bool first);
+        // A second launch (Start menu, desktop shortcut) asks the running copy
+        // to show its drives window instead of silently exiting.
+        _showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\EvactisUnlocker.Show");
         if (!first)
         {
+            _showRequest.Set();
             Shutdown();
             return;
         }
+        var listener = new Thread(() =>
+        {
+            while (_showRequest.WaitOne())
+                Dispatcher.BeginInvoke(new Action(ShowDrives));
+        }) { IsBackground = true, Name = "show-request" };
+        listener.Start();
+        // "--background": started at sign-in, stay in the notification area.
+        bool background = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
 
         _tray = new Forms.NotifyIcon
         {
@@ -58,6 +71,8 @@ public partial class App : Application
             Notify("Evactis Unlocker needs attention", VersionPolicy.Explain(verdict));
 
         ScanForEvactisDrives();
+        if (!background)
+            ShowDrives();
     }
 
     private static System.Drawing.Icon LoadBrandIcon()

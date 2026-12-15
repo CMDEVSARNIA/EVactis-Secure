@@ -1,0 +1,13 @@
+#!/bin/sh
+# Never stop the Station in the middle of an operation or with drives unlocked.
+set -e
+U=/usr/share/evactis-station/deployment/uninstall.sh
+case "$1" in
+  upgrade)
+    "$U" --check-only
+    if [ -d /run/systemd/system ]; then systemctl stop evactis-api.service evactis-helper.service || true; fi ;;
+  remove|deconfigure)
+    "$U" ;;
+  failed-upgrade) ;;
+esac
+exit 0

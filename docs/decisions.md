@@ -123,4 +123,4 @@ Fake-capacity USB sticks are common and lose data silently. Proposal: an optiona
 ## D11 — Commercial prerequisites · PENDING · before Phase 7
 
 - Code-signing certificate for Windows binaries (OV or EV).
-- Legal review: VeraCrypt licensing (Apache 2.0 + TrueCrypt 3.0), trademark use, export-control rules for encryption products in your jurisdiction.
+- Legal review: VeraCrypt licensing (Apache 2.0 + TrueCrypt 3.0), **including redistribution of the VeraCrypt binary bundled in the Station `.deb`** (unmodified, licence included; see docs/release.md), trademark use, export-control rules for encryption products in your jurisdiction.

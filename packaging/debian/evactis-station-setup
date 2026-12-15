@@ -1,0 +1,4 @@
+#!/bin/sh
+# (Re)configure EVACTIS Station from the installed package, offline.
+#   sudo evactis-station-setup [--mode desktop|kiosk] [--user NAME | --no-user]
+exec /usr/share/evactis-station/deployment/install.sh --skip-apt --offline "$@"

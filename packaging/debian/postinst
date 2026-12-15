@@ -1,0 +1,26 @@
+#!/bin/sh
+# Configure EVACTIS Station after unpacking. Keeps the mode and desktop
+# account of an existing installation; otherwise desktop mode for the account
+# that ran sudo, if any.
+set -e
+[ "$1" = configure ] || exit 0
+
+MODE=""; OWNER=""
+if [ -f /etc/evactis/station.env ]; then
+  MODE="$(sed -n 's/^EVACTIS_MODE=//p' /etc/evactis/station.env)"
+  OWNER="$(sed -n 's/^EVACTIS_OWNER_USER=//p' /etc/evactis/station.env)"
+  [ -n "$MODE" ] || { grep -q 'mode: kiosk' /etc/evactis/station.env && MODE=kiosk || MODE=desktop; }
+fi
+[ -n "$MODE" ] || MODE=desktop
+if [ -z "$OWNER" ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && id "$SUDO_USER" >/dev/null 2>&1; then
+  OWNER="$SUDO_USER"
+fi
+
+if [ "$MODE" = kiosk ]; then
+  /usr/sbin/evactis-station-setup --mode kiosk
+elif [ -n "$OWNER" ] && [ "$OWNER" != evactis-kiosk ] && id "$OWNER" >/dev/null 2>&1; then
+  /usr/sbin/evactis-station-setup --mode desktop --user "$OWNER"
+else
+  /usr/sbin/evactis-station-setup --mode desktop --no-user
+fi
+exit 0

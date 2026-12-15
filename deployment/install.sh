@@ -2,8 +2,9 @@
 # =============================================================================
 # EVACTIS STATION installer (Jetson Nano / Ubuntu 18.04; also newer Ubuntu)
 #
-#   sudo deployment/install.sh [--mode desktop|kiosk] [--user NAME]
+#   sudo deployment/install.sh [--mode desktop|kiosk] [--user NAME | --no-user]
 #                              [--skip-apt] [--skip-veracrypt] [--no-enable] [--no-browser]
+#                              [--offline]
 #
 #   --mode desktop  (default) EVACTIS Secure Station is a program in the
 #                   applications menu; the Jetson stays a normal desktop.
@@ -12,6 +13,11 @@
 #                   sudo usermod -aG evactis-users NAME
 #   --mode kiosk    a dedicated evactis-kiosk account shows only the Station,
 #                   full screen; the desktop never sees USB drives.
+#   --no-user       desktop mode without naming an account yet (package
+#                   installs); unlocked drives are root-only until one is set.
+#   --offline       use the VeraCrypt binary and Python wheels bundled in
+#                   vendor/ (release packages) instead of downloading. Both
+#                   are checked against SHA-256 sums before use.
 #
 # Installs to /opt/evactis, creates service users, the API virtualenv
 # (Python 3.8), systemd units, udev rules and the launcher. Idempotent; run it
@@ -19,7 +25,7 @@
 # =============================================================================
 set -euo pipefail
 
-SKIP_APT=0; SKIP_VC=0; ENABLE=1; BROWSER=1; MODE=desktop; DESK_USER="${SUDO_USER:-}"
+SKIP_APT=0; SKIP_VC=0; ENABLE=1; BROWSER=1; MODE=desktop; DESK_USER="${SUDO_USER:-}"; NO_USER=0; OFFLINE=0
 while [ $# -gt 0 ]; do
   a="$1"; shift
   case "$a" in
@@ -27,11 +33,13 @@ while [ $# -gt 0 ]; do
     --mode=*) MODE="${a#--mode=}" ;;
     --user) DESK_USER="${1:-}"; shift || true ;;
     --user=*) DESK_USER="${a#--user=}" ;;
+    --no-user) NO_USER=1; DESK_USER="" ;;
+    --offline) OFFLINE=1 ;;
     --skip-apt) SKIP_APT=1 ;;
     --skip-veracrypt) SKIP_VC=1 ;;
     --no-enable) ENABLE=0 ;;
     --no-browser) BROWSER=0 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     *) echo "unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -44,10 +52,21 @@ log() { printf '[evactis-install] %s\n' "$*"; }
 die() { printf '[evactis-install] ERROR: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root"
+VENDOR="$SRC/vendor"
+if [ "$OFFLINE" -eq 1 ]; then
+  [ -f "$VENDOR/SHA256SUMS" ] || die "--offline: no bundled files in $VENDOR (use a release package)"
+  (cd "$VENDOR" && sha256sum --quiet -c SHA256SUMS) || die "--offline: bundled files do not match their checksums"
+fi
+if [ ! -d /run/systemd/system ] && [ "$ENABLE" -eq 1 ]; then
+  log "systemd is not running here: services are installed but not started"
+  ENABLE=0
+fi
 case "$MODE" in
   desktop)
-    [ -n "$DESK_USER" ] && [ "$DESK_USER" != root ] || die "desktop mode: name the desktop account with --user NAME (not root)"
-    id "$DESK_USER" >/dev/null 2>&1 || die "desktop mode: account '$DESK_USER' does not exist" ;;
+    if [ "$NO_USER" -eq 0 ]; then
+      [ -n "$DESK_USER" ] && [ "$DESK_USER" != root ] || die "desktop mode: name the desktop account with --user NAME (not root), or --no-user"
+      id "$DESK_USER" >/dev/null 2>&1 || die "desktop mode: account '$DESK_USER' does not exist"
+    fi ;;
   kiosk) DESK_USER=evactis-kiosk ;;
   *) die "--mode must be desktop or kiosk" ;;
 esac
@@ -78,10 +97,17 @@ if [ "$SKIP_APT" -eq 0 ]; then
   apt-get install -y -qq --no-install-recommends $PKGS >/dev/null
 fi
 
-# --- 2. VeraCrypt (verified source build) -----------------------------------
+# --- 2. VeraCrypt (verified source build, or the bundled build of it) --------
 if [ "$SKIP_VC" -eq 0 ]; then
   if veracrypt --text --version 2>/dev/null | grep -q "VeraCrypt ${VC_VERSION}"; then
     log "VeraCrypt ${VC_VERSION} already installed"
+  elif [ "$OFFLINE" -eq 1 ]; then
+    [ "$(uname -m)" = "$(cat "$VENDOR/veracrypt.arch")" ] || die "bundled VeraCrypt is for $(cat "$VENDOR/veracrypt.arch"), this machine is $(uname -m)"
+    install -m 0755 "$VENDOR/veracrypt" /usr/local/bin/veracrypt
+    install -d -m 0755 /etc/evactis
+    echo "/usr/local/bin/veracrypt" > /etc/evactis/veracrypt-installed-by-evactis
+    veracrypt --text --version 2>/dev/null | grep -q "VeraCrypt ${VC_VERSION}" || die "bundled VeraCrypt does not run (missing libraries?)"
+    log "installed bundled VeraCrypt ${VC_VERSION} (built from signature-verified source; see vendor/VERACRYPT-BUILD.txt)"
   else
     log "building VeraCrypt ${VC_VERSION} (signature-verified source)"
     "$SRC/scripts/build-veracrypt.sh" --install --workdir /var/tmp/evactis-veracrypt-build
@@ -97,8 +123,12 @@ usermod -g evactis-users -G evactis evactis-api       # upgrade from an older in
 if [ "$MODE" = kiosk ]; then
   id evactis-kiosk >/dev/null 2>&1 || useradd --create-home --shell /bin/bash evactis-kiosk
 fi
-usermod -aG evactis-users "$DESK_USER"
-log "users: evactis-api (API service); $DESK_USER may use the Station (group evactis-users)"
+if [ -n "$DESK_USER" ]; then
+  usermod -aG evactis-users "$DESK_USER"
+  log "users: evactis-api (API service); $DESK_USER may use the Station (group evactis-users)"
+else
+  log "users: evactis-api (API service); no desktop account named yet"
+fi
 
 # --- 4. code ----------------------------------------------------------------
 install -d -m 0755 "$PREFIX" "$PREFIX/engine" "$PREFIX/station" "$PREFIX/deployment" "$PREFIX/bin"
@@ -108,10 +138,11 @@ cp -r "$SRC/jetson/station/evactis_station" "$PREFIX/station/"
 install -d -m 0755 "$PREFIX/share"
 cp "$SRC/deployment/desktop/evactis-station.svg" "$PREFIX/share/"
 cp "$SRC/jetson/station/requirements-api.txt" "$PREFIX/"
-find "$PREFIX" -name __pycache__ -prune -exec rm -rf {} +
+find "$PREFIX" -path "$PREFIX/venv" -prune -o -name __pycache__ -prune -exec rm -rf {} +
+# The venv keeps its own modes (its scripts must stay executable on re-runs).
 chown -R root:root "$PREFIX"
-find "$PREFIX" -type d -exec chmod 0755 {} +
-find "$PREFIX" -type f -exec chmod 0644 {} +
+find "$PREFIX" -path "$PREFIX/venv" -prune -o -type d -exec chmod 0755 {} +
+find "$PREFIX" -path "$PREFIX/venv" -prune -o -type f -exec chmod 0644 {} +
 install -m 0755 -o root -g root "$SRC/deployment/bin/evactis-helper" "$SRC/deployment/bin/evactis-api" "$PREFIX/bin/"
 
 # --- 5. API virtualenv (Python >= 3.8; 18.04's python3.8 venv cannot bootstrap pip) --
@@ -120,12 +151,21 @@ command -v "$PYV" >/dev/null || die "Python 3.8 or newer is required for the API
 if [ ! -x "$PREFIX/venv/bin/python" ]; then
   "$PYV" -m venv --without-pip "$PREFIX/venv"
 fi
-if [ ! -x "$PREFIX/venv/bin/pip" ] && ! "$PREFIX/venv/bin/python" -m ensurepip -q >/dev/null 2>&1; then
-  curl -fsSL -o /var/tmp/evactis-get-pip.py "$GET_PIP_URL"
-  "$PREFIX/venv/bin/python" /var/tmp/evactis-get-pip.py -q "pip==25.0.1"   # last pip release supporting Python 3.8
-  rm -f /var/tmp/evactis-get-pip.py
+if [ "$OFFLINE" -eq 1 ]; then
+  # pip runs straight from its wheel to install itself, then the hash-locked wheels.
+  WHEELS="$VENDOR/wheels"
+  PIPWHL="$(ls "$WHEELS"/pip-*.whl | head -n1)"
+  [ -x "$PREFIX/venv/bin/pip" ] || "$PREFIX/venv/bin/python" "$PIPWHL/pip" install -q --no-index --find-links "$WHEELS" pip
+  "$PREFIX/venv/bin/pip" install -q --disable-pip-version-check --no-index --find-links "$WHEELS" \
+    --require-hashes -r "$VENDOR/requirements.lock"
+else
+  if [ ! -x "$PREFIX/venv/bin/pip" ] && ! "$PREFIX/venv/bin/python" -m ensurepip -q >/dev/null 2>&1; then
+    curl -fsSL -o /var/tmp/evactis-get-pip.py "$GET_PIP_URL"
+    "$PREFIX/venv/bin/python" /var/tmp/evactis-get-pip.py -q "pip==25.0.1"   # last pip release supporting Python 3.8
+    rm -f /var/tmp/evactis-get-pip.py
+  fi
+  "$PREFIX/venv/bin/pip" install -q --disable-pip-version-check -r "$PREFIX/requirements-api.txt"
 fi
-"$PREFIX/venv/bin/pip" install -q --disable-pip-version-check -r "$PREFIX/requirements-api.txt"
 "$PREFIX/venv/bin/python" -c "import fastapi, uvicorn" || die "API dependencies failed to import"
 
 # --- 6. self-check: the exact launchers systemd will run must import ------------
@@ -136,7 +176,7 @@ fi
 install -d -m 0755 /etc/udev/rules.d /etc/systemd/system /etc/evactis /usr/local/bin /usr/share/applications
 install -m 0644 "$SRC/deployment/systemd/evactis-helper.service" /etc/systemd/system/
 install -m 0644 "$SRC/deployment/systemd/evactis-api.service" /etc/systemd/system/
-printf '# Written by the EVACTIS installer (mode: %s)\nEVACTIS_OWNER_USER=%s\n' "$MODE" "$DESK_USER" > /etc/evactis/station.env
+printf '# Written by the EVACTIS installer\nEVACTIS_MODE=%s\nEVACTIS_OWNER_USER=%s\n' "$MODE" "$DESK_USER" > /etc/evactis/station.env
 chmod 0644 /etc/evactis/station.env
 install -m 0755 "$SRC/deployment/desktop/evactis-station.sh" /usr/local/bin/evactis-station
 install -m 0644 "$SRC/deployment/desktop/evactis-station.desktop" /usr/share/applications/
@@ -167,6 +207,13 @@ if swapon --show=NAME,TYPE --noheadings 2>/dev/null | grep -qv zram; then
 fi
 if [ "$MODE" = kiosk ]; then
   log "Kiosk: configure the display manager to auto-login 'evactis-kiosk' (see docs/installation.md)."
+elif [ -z "$DESK_USER" ]; then
+  log "Desktop: no account may use the Station yet. Allow yours with:"
+  if [ -x /usr/sbin/evactis-station-setup ]; then
+    log "         sudo evactis-station-setup --user YOUR_ACCOUNT"
+  else
+    log "         sudo deployment/install.sh --user YOUR_ACCOUNT"
+  fi
 else
   log "Desktop: $DESK_USER must sign out and back in once (new group), then open"
   log "         'EVACTIS Secure Station' from the applications menu."
